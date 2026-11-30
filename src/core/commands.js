@@ -988,7 +988,7 @@ export function disableBudgetFund(state, ctx) {
  * Non rinnova mai da sola le settimane in anticipo: quelle le riservi tu (fundAdvanceWeeks).
  * @returns result {level, funded, released, shortfall, pool, skipped}
  */
-export function runBudgetFunding(state, ctx, { force = false } = {}) {
+export function runBudgetFunding(state, ctx, { force = false, releaseOnly = false } = {}) {
   return mutate(state, ctx, (s, log) => {
     const b = s.settings.budget;
     const res = { level: 0, funded: 0, released: 0, shortfall: 0, pool: 0, skipped: null };
@@ -1018,6 +1018,10 @@ export function runBudgetFunding(state, ctx, { force = false } = {}) {
     const pool = Object.entries(by).filter(([id, c]) => id !== acc.id && c > 0).reduce((t, [, c]) => t + c, 0);   // settimane già riservate su altri conti
     res.level = cur; res.pool = pool;
     if (haveAcc < cur) {
+      if (releaseOnly) {                                          // all'apertura non si riserva nulla da soli: lo decidi tu ("Finanzia la settimana")
+        if (b.lastFundedWeek !== wk) { const bb = copy(b); b.lastFundedWeek = wk; log('update', 'budget', 'budget', bb, copy(b), `Settimana del ${wk} controllata (nessuna riserva automatica)`); }
+        res.skipped = 'solo_rilascio'; return res;
+      }
       const need = cur - haveAcc;
       const stillNeeded = Math.max(0, need - pool);               // la parte non coperta dalle settimane già riservate altrove
       const g = Math.min(stillNeeded, Math.max(0, snap.freeByAccount[acc.id]));

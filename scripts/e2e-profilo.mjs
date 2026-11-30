@@ -68,6 +68,9 @@ await g.click('button[data-action=budget-account]'); await g.waitForSelector('.s
 assert.ok((await g.locator('.sheet').innerText()).includes('non registra nessun bonifico'), 'cambio conto spese senza bonifici');
 await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
+step('RISERVE AUTOMATICHE spente di partenza; fondo di una scadenza con importo modificabile');
+await g.evaluate(() => { location.hash = '#/settings/budget'; }); await g.waitForSelector('button[data-action=toggle-auto-funding]');
+assert.ok(/Accendi le riserve automatiche/.test(await g.locator('.screen').innerText()), 'riserve automatiche spente di partenza');
 step('Sposta fondo: elenco per conto con spunte, un bonifico per parte');
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
@@ -87,6 +90,14 @@ await g.waitForFunction(() => /Scadenze finanziate in anticipo\s*attivo/i.test(d
 await g.evaluate(() => { location.hash = '#/plan'; }); await g.waitForTimeout(400);
 const planTxt = await g.textContent('.screen');
 assert.ok(/Coperta sul conto|bonifico da fare|Da finanziare/.test(planTxt), 'stato di copertura delle scadenze'); await gshot('41d-pianificazione-copertura');
+await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
+await g.evaluate(() => { location.hash = '#/funds'; }); await g.waitForTimeout(400);
+const perFund = g.locator('button[data-action=fund]', { hasText: 'Per:' }).first();
+if (await perFund.count()) {
+  await perFund.click(); await g.waitForSelector('.sheet'); await g.click('.sheet button[data-action=edit-fund]'); await g.waitForSelector('.sheet input[name=name]');
+  assert.ok(await g.locator('.sheet input[name=planAmount]').count() === 1, 'importo della scadenza modificabile dal fondo'); await gshot('41i-fondo-scadenza-importo');
+  await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
+}
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('Trade Republic raggruppata in due tasche (Tasse + PAC): il PAC non è liquidità');
 const mapTxt = await g.textContent('.screen');

@@ -15,7 +15,7 @@ import { today as todayLocal } from '../core/dates.js';
 import { AppError } from '../core/errors.js';
 import * as C from '../core/commands.js';
 
-const VERSION = '0.16.1';
+const VERSION = '0.17.0';
 const $ = (s) => document.querySelector(s);
 const root = $('#app'), sheetRoot = $('#sheet-root'), toastEl = $('#toast'), cover = $('#cover');
 
@@ -188,12 +188,12 @@ async function afterUnlock(state, { recovered = false } = {}) {
   // Budget finanziato: all'inizio di ogni settimana riserva il budget dal denaro libero del conto spese.
   if (state.settings.budget.fundId) {
     try {
-      const r = await commit(async (s, c) => { const o = await C.runBudgetFunding(s, c); return o.result.skipped ? { state: s, result: o.result } : o; });
+      const r = await commit(async (s, c) => { const o = await C.runBudgetFunding(s, c, { releaseOnly: !state.settings.autoFunding }); return o.result.skipped && o.result.skipped !== 'solo_rilascio' ? { state: s, result: o.result } : o; });
       if (r.funded > 0) toast(r.shortfall > 0 ? `Budget finanziato ${(r.funded / 100).toLocaleString('it-IT')} € · mancano ${(r.shortfall / 100).toLocaleString('it-IT')} €` : 'Budget della settimana finanziato');
     } catch (e) { console.error(e); }
   }
-  // Scadenze finanziate in anticipo (una volta al giorno, all'apertura).
-  if (state.settings.plannedFunding.enabled) {
+  // Scadenze finanziate in anticipo: all'apertura SOLO se hai attivato il finanziamento automatico (di partenza è spento).
+  if (state.settings.plannedFunding.enabled && state.settings.autoFunding) {
     try {
       const r = await commit(async (s, c) => { const o = await C.runPlannedFunding(s, c); return o.result.skipped ? { state: s, result: o.result } : o; });
       const sh = r.shortfalls ?? [];

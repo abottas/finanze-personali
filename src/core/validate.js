@@ -164,6 +164,7 @@ export function validateState(st) {
   if (!Number.isInteger(s.weekStartsOn) || s.weekStartsOn < 0 || s.weekStartsOn > 6) bad('impostazioni: inizio settimana non valido');
   if (!Number.isInteger(s.autoLockSec) || s.autoLockSec < 15 || s.autoLockSec > 3600) bad('impostazioni: blocco automatico non valido');
   if (!Number.isInteger(s.hiddenLockSec) || s.hiddenLockSec < 0 || s.hiddenLockSec > 3600) bad('impostazioni: blocco in background non valido');
+  if (typeof s.autoFunding !== 'boolean') bad('impostazioni: finanziamento automatico non valido');
   if (!Number.isInteger(s.forecastDays) || s.forecastDays < 7 || s.forecastDays > 365) bad('impostazioni: orizzonte previsione non valido');
   if (!Number.isInteger(s.urgentDays) || s.urgentDays < 0 || s.urgentDays > 365) bad('impostazioni: giorni urgenza non validi');
   if (!Number.isInteger(s.backupReminderDays) || s.backupReminderDays < 1 || s.backupReminderDays > 365) bad('impostazioni: promemoria backup non valido');

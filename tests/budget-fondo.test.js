@@ -337,3 +337,24 @@ test('lunedì con riporto spento: l\'avanzo della settimana scorsa torna libero 
   assert.equal(out.result.funded, 0);
   assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
 });
+
+// ───── Nessuna riserva automatica da soli: solo su richiesta ─────
+test('apertura dell\'app (releaseOnly): non riserva nulla dal libero; "Finanzia la settimana" sì', async () => {
+  let { s, rev, fund: f } = await setup({ cash: 50000 });
+  const free = snapshot(s).freeByAccount[rev];
+  const auto = await C.runBudgetFunding(s, ctx(), { releaseOnly: true });
+  assert.equal(auto.state.allocations.length, 0); assert.equal(snapshot(auto.state).freeByAccount[rev], free);   // libero intatto
+  const manual = await run(s, W1, { force: true });
+  assert.equal(manual.result.funded, 22000); assert.equal(snapshot(manual.state).freeByAccount[rev], free - 22000);
+});
+test('apertura (releaseOnly): l\'avanzo non riportato torna comunque libero, ma non si riserva nulla di nuovo', async () => {
+  let { s, rev, fund: f } = await setup({ cash: 50000 });
+  s = (await C.updateBudget(s, ctx(), { carryOver: false })).state;
+  s = (await run(s, W1, { force: true })).state; s = await spend(s, rev, 6000, W1);
+  const out = await C.runBudgetFunding(s, at(W2), { releaseOnly: true });
+  assert.equal(out.result.released, 16000);                                         // l'avanzo torna libero
+  assert.equal(snapshot(out.state).funds[f].available, 0);                          // ma la settimana nuova NON si finanzia da sola
+  assert.equal(out.state.settings.budget.lastFundedWeek, W2);                       // e la settimana risulta controllata: un secondo giro non rilascia altro
+  const again = await C.runBudgetFunding(out.state, at(W2), { releaseOnly: true });
+  assert.equal(again.result.released, 0);
+});

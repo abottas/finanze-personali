@@ -44,6 +44,7 @@ export function defaultSettings(today) {
     hiddenLockSec: 30,
     backupReminderDays: 14,
     forecastDays: 90,
+    autoFunding: false,
     urgentDays: 30,
     budget: { weeklyCents: 0, startDate: today, carryOver: true, carryDeficit: true, accountId: null, fundId: null, lastFundedWeek: null, advanceWeeks: 0, sourceAccountId: null },
     taxRules: [],
@@ -110,6 +111,7 @@ export function migrateState(st) {
   for (const t of st.invoiceTemplates ?? []) { t.reserveCents ??= null; t.review ??= false; t.note ??= ''; t.origin ??= null; }
   st.settings.taxProfile.verifiedYear ??= null;
   st.settings.taxProfile.opening ??= null;
+  st.settings.autoFunding ??= false;   // il finanziamento di budget e scadenze parte SOLO se lo chiedi tu
   st.settings.budget.advanceWeeks = 0; st.settings.budget.sourceAccountId ??= null;   // settimane in anticipo: ora è un'azione esplicita, non una regola
   st.settings.taxProfile.inpsDeduction ??= 'accrued';
   if (st.settings.budget) { st.settings.budget.accountId ??= null; st.settings.budget.fundId ??= null; st.settings.budget.lastFundedWeek ??= null; }
