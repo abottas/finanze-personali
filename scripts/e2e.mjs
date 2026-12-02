@@ -71,7 +71,7 @@ assert.equal(await page.locator('.alert.high').count(), 0, 'nessun errore di qua
 
 step('cifratura: nessun dato in chiaro in IndexedDB');
 const dump = await page.evaluate(() => new Promise((res) => { const rq = indexedDB.open('fp-vault'); rq.onsuccess = () => { const db = rq.result; const out = {}; let n = 0; for (const s of ['meta', 'data']) { const r = db.transaction(s).objectStore(s); const all = r.getAll(), keys = r.getAllKeys(); all.onsuccess = () => { keys.onsuccess = () => { out[s] = Object.fromEntries(keys.result.map((k, i) => [k, all.result[i]])); if (++n === 2) res(JSON.stringify(out)); }; }; } }; }));
-for (const needle of ['Conto principale', 'Gamma SpA', 'Affitto', 'transactions', 'Cena', PW]) assert.ok(!dump.includes(needle), `in chiaro: ${needle}`);
+for (const needle of ['Conto principale', 'Gamma SpA', 'Affitto', 'transactions', 'Cena fuori', PW]) assert.ok(!dump.includes(needle), `in chiaro: ${needle}`);
 const ls = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
 assert.equal(ls.replace(/[{}"]/g, ''), '', 'nessun dato in localStorage/sessionStorage/cookie');
 

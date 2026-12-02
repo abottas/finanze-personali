@@ -88,3 +88,16 @@ test('cambiare il conto di pagamento: il fondo della voce lo segue e il bonifico
   assert.equal(pendingTransfers(t.s(), snapshot(t.s())).length, 0);                  // paga da BBVA: nessun bonifico
   assert.deepEqual(validateState(t.s()), []);
 });
+
+test('PAC senza tasca di destinazione: viene registrato come investimento, ma la riserva della voce si consuma (niente vincolo orfano)', async () => {
+  const t = await setup();
+  const p = await t.add({ toAccountId: null, autoExecute: false, accountId: t.trd, fundingAccountId: t.trd });
+  let s = (await C.updateBalances(t.s(), ctx(), [{ accountId: t.trd, balanceCents: 30000 }])).state;
+  s = (await C.runPlannedFunding(s, ctx(), { force: true })).state;
+  const f = s.funds.find((x) => x.plannedId === p);
+  assert.equal(snapshot(s).funds[f.id].available, 10000);
+  s = (await C.completePlanned(s, ctx({ today: DUE }), { id: p, date: DUE })).state;
+  assert.equal(snapshot(s).funds[f.id].available, 0);                                  // riserva consumata
+  assert.ok(snapshot(s).freeByAccount[t.trd] >= 0);                                     // niente "vincolato oltre il saldo"
+  assert.deepEqual(validateState(s), []);
+});

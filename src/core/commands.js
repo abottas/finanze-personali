@@ -716,6 +716,12 @@ export function completePlanned(state, ctx, { id, date = ctx.today, cents, accou
       s.transactions.push(t);
       doneId = t.id;
       log('create', 'transaction', t.id, null, t, `Acquisto programmato eseguito: ${p.name}${tag}`);
+      // Investimento senza tasca di destinazione: la riserva destinata a questa voce viene comunque consumata (altrimenti resterebbe vincolata oltre il saldo).
+      const pf1 = isInvest && p.fundId ? s.funds.find((x) => x.id === p.fundId && x.kind === 'planned') : null;
+      if (pf1) {
+        const r = Math.min(snapshot(s).funds[pf1.id].byAccount[t.accountId] ?? 0, amount);
+        if (r > 0) { const al = pushAllocation(s, ctx, pf1.id, -r, 'release', `Investimento eseguito: ${p.name}`, null, t.accountId); log('release', 'allocation', al.id, null, al, 'Riserva della scadenza consumata dall\'investimento'); }
+      }
       if (p.recurrence === 'none' && f && f.plannedId === p.id) {
         releaseAll(s, ctx, f, log, 'acquisto concluso: residuo rilasciato');
         const fb = copy(f);
