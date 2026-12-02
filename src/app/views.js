@@ -284,7 +284,7 @@ function trRow(t, accs) {
   return html`<li><button class="item ${t.status === 'void' ? 'void' : ''}" data-action="transfer" data-id="${t.id}">
     <div class="avatar tr">${I.swap}</div>
     <div class="grow"><div class="t ellipsis">${accs[t.fromAccountId]?.name.replace(/ \(demo\)/, '')} → ${accs[t.toAccountId]?.name.replace(/ \(demo\)/, '')}</div>
-      <div class="s">${pill(t.purpose === 'fund' ? 'trasferimento per fondo' : 'trasferimento', 'acc')} ${t.note ? t.note : 'non è un\'entrata né una spesa'}${t.status === 'void' ? html` ${pill('annullato', 'neg')}` : ''}</div></div>
+      <div class="s">${pill(t.purpose === 'fund' ? 'trasferimento per fondo' : 'trasferimento', 'acc')}${t.weeklyBudget ? html` ${pill('budget sett.', 'pos')}` : ''} ${t.note ? t.note : 'non è un\'entrata né una spesa'}${t.status === 'void' ? html` ${pill('annullato', 'neg')}` : ''}</div></div>
     <div class="r num">${amt(t.cents)}</div></button></li>`;
 }
 

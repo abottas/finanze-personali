@@ -250,7 +250,7 @@ export function voidTransaction(state, ctx, id, reason) {
 
 // ───────────────────────── Trasferimenti ─────────────────────────
 // Un trasferimento NON è un'entrata né un'uscita: vive in una collezione separata e sposta solo denaro tra conti.
-export function addTransfer(state, ctx, { fromAccountId, toAccountId, cents, date = ctx.today, note = '', purpose = null }) {
+export function addTransfer(state, ctx, { fromAccountId, toAccountId, cents, date = ctx.today, note = '', purpose = null, weeklyBudget = false }) {
   return mutate(state, ctx, (s, log) => {
     const a = find(s.accounts, fromAccountId, 'Conto di origine');
     const b = find(s.accounts, toAccountId, 'Conto di destinazione');
@@ -262,6 +262,22 @@ export function addTransfer(state, ctx, { fromAccountId, toAccountId, cents, dat
     req(date >= a.openingDate && date >= b.openingDate, 'data_prima_apertura', 'La data precede il saldo iniziale di un conto');
     const t = { id: ctx.newId(), fromAccountId, toAccountId, cents, date, note: cleanNote(note), purpose: ['fund', 'saving', 'investment'].includes(purpose) ? purpose : null, fundId: null, plannedId: null, status: 'posted', voidReason: null, createdAt: ctx.nowIso };
     s.transfers.push(t);
+    // "Prendili dal budget settimanale": il trasferimento conta come SPESO della settimana e la riserva del budget sul conto spese scende
+    // della stessa cifra (il denaro esce dal conto). Solo dal conto spese del budget finanziato. Reversibile (annullando il trasferimento).
+    if (weeklyBudget === true) {
+      const bu = s.settings.budget;
+      req(bu.fundId && bu.accountId === fromAccountId && bu.weeklyCents > 0, 'budget_non_applicabile', 'Il budget settimanale si può usare solo per un trasferimento dal conto spese del budget finanziato');
+      t.weeklyBudget = true;
+      if (date >= weekStart(ctx.today, s.settings.weekStartsOn) && date >= bu.startDate) {
+        const avail = snapshot(s).funds[bu.fundId].byAccount[bu.accountId] ?? 0;
+        const rel = Math.min(avail, cents);
+        if (rel > 0) {
+          const al = pushAllocation(s, ctx, bu.fundId, -rel, 'release', 'Trasferimento preso dal budget settimanale', null, bu.accountId);
+          t.budgetReleaseCents = rel;
+          log('release', 'allocation', al.id, null, al, `Trasferimento preso dal budget: liberati ${formatEuro(rel)} sul conto spese`);
+        }
+      }
+    }
     log('create', 'transfer', t.id, null, t);
     return t.id;
   });
@@ -274,6 +290,14 @@ export function voidTransfer(state, ctx, id, reason) {
     t.status = 'void';
     t.voidReason = needReason(reason);
     log('void', 'transfer', id, before, copy(t), t.voidReason);
+    if (t.budgetReleaseCents) {                         // trasferimento preso dal budget: la riserva torna (nei limiti del libero)
+      const bu = s.settings.budget, rel = t.budgetReleaseCents;
+      delete t.budgetReleaseCents;
+      if (bu.fundId && bu.accountId === t.fromAccountId) {
+        const back = Math.min(rel, Math.max(0, snapshot(s).freeByAccount[bu.accountId] ?? 0));
+        if (back > 0) { const al = pushAllocation(s, ctx, bu.fundId, back, 'assign', 'Trasferimento annullato: riserva del budget ripristinata', null, bu.accountId); log('allocate', 'allocation', al.id, null, al, `Riserva del budget ripristinata: ${formatEuro(back)}`); }
+      }
+    }
     // Un bonifico fatto per un fondo ha spostato anche la riserva: annullandolo, la riserva torna sul conto di origine
     // (dove sono di nuovo i soldi). Senza questo il vincolo resterebbe sul conto di destinazione, che non ha più il denaro.
     if (t.purpose === 'fund' && t.fundId) {

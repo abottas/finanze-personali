@@ -82,3 +82,36 @@ test('senza finanziamento il budget è un tetto per tutti i conti (comportamento
   assert.equal(budgetStatus(s, W1).spentCents, 3000);
   await expectError(C.updateTransaction(s, ctx(), s.transactions[0].id, { weeklyBudget: 'si' }), 'flag');
 });
+
+// ───── Trasferimento "preso dal budget settimanale" ─────
+async function withCash() {
+  const x = await setup();
+  const c = await C.addAccount(x.s, ctx(), { name: 'Contanti', openingCents: 0, openingDate: '2026-01-01' });
+  return { ...x, s: c.state, cash: c.result };
+}
+test('trasferimento dal conto spese CON la spunta: conta come speso, la riserva scende, il libero di Revolut non cambia', async () => {
+  let { s, rev, cash, f } = await withCash();
+  const free = snapshot(s).freeByAccount[rev];
+  const r = await C.addTransfer(s, ctx(), { fromAccountId: rev, toAccountId: cash, cents: 4000, weeklyBudget: true }); s = r.state;
+  assert.equal(budgetStatus(s, W1).spentCents, 4000); assert.equal(budgetStatus(s, W1).remainingCents, 22000 - 4000);
+  assert.equal(resv(s, f, rev), 22000 - 4000);
+  assert.equal(snapshot(s).freeByAccount[rev], free);                               // nessun "vincolato oltre il saldo"
+  assert.equal(snapshot(s).balances[cash], 4000);
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+  // annullandolo tutto torna come prima
+  s = (await C.voidTransfer(s, ctx(), r.result, 'errore')).state;
+  assert.equal(budgetStatus(s, W1).spentCents, 0); assert.equal(resv(s, f, rev), 22000); assert.equal(snapshot(s).balances[cash], 0);
+});
+test('trasferimento SENZA la spunta: il budget non cambia (comportamento invariato)', async () => {
+  let { s, rev, cash, f } = await withCash();
+  s = (await C.addTransfer(s, ctx(), { fromAccountId: rev, toAccountId: cash, cents: 4000 })).state;
+  assert.equal(budgetStatus(s, W1).spentCents, 0); assert.equal(resv(s, f, rev), 22000);
+});
+test('la spunta del budget vale solo dal conto spese del budget finanziato', async () => {
+  let { s, rev, buddy, cash } = await withCash();
+  await expectError(C.addTransfer(s, ctx(), { fromAccountId: buddy, toAccountId: cash, cents: 1000, weeklyBudget: true }), 'budget_non_applicabile');
+  const sNo = createEmptyState(ctx());
+  const a = await C.addAccount(sNo, ctx(), { name: 'A', openingCents: 5000, openingDate: '2026-01-01' });
+  const b = await C.addAccount(a.state, ctx(), { name: 'B', openingCents: 0, openingDate: '2026-01-01' });
+  await expectError(C.addTransfer(b.state, ctx(), { fromAccountId: a.result, toAccountId: b.result, cents: 1000, weeklyBudget: true }), 'budget_non_applicabile');
+});

@@ -72,6 +72,7 @@ export function validateState(st) {
     if (!isCents(t.cents) || t.cents <= 0) bad(`trasferimento ${t.id}: importo non valido`);
     if (!isDate(t.date)) bad(`trasferimento ${t.id}: data non valida`);
     if (t.purpose != null && !['fund', 'saving', 'investment'].includes(t.purpose)) bad(`trasferimento ${t.id}: scopo non valido`);
+    if (t.weeklyBudget != null && typeof t.weeklyBudget !== 'boolean') bad(`trasferimento ${t.id}: flag budget non valido`);
     if (t.plannedId != null && !has('planned', t.plannedId)) bad(`trasferimento ${t.id}: scadenza inesistente`);
     if (t.fundId != null && !has('funds', t.fundId)) bad(`trasferimento ${t.id}: fondo inesistente`);
     if (!['posted', 'void'].includes(t.status)) bad(`trasferimento ${t.id}: stato non valido`);

@@ -86,9 +86,11 @@ export function createActions(api) {
         ${moneyField('amount', 'Importo', pre.amount ?? null)}
         ${field('date', 'Data', { type: 'date', value: app.today, attrs: `max="${app.today}" required` })}
         ${select('account', 'Conto', first, first[0]?.[0], { cls: 'not-transfer', change: 'tx-budget-hint' })}
-        <div class="only-transfer"><div class="field-row">${select('from', 'Da', accOptsAny(), pre.from ?? first[0]?.[0])}${select('to', 'A', accOptsAny(), pre.to ?? first[1]?.[0] ?? first[0]?.[0])}</div>
+        <div class="only-transfer"><div class="field-row">${select('from', 'Da', accOptsAny(), pre.from ?? first[0]?.[0], { change: 'tx-transfer-wb' })}${select('to', 'A', accOptsAny(), pre.to ?? first[1]?.[0] ?? first[0]?.[0])}</div>
           <div class="note">Un trasferimento sposta denaro tra i tuoi conti: non è un'entrata né una spesa.</div>
-          ${select('purpose', 'Scopo', [['', 'Nessuno'], ['saving', 'Risparmio']], '')}</div>
+          ${select('purpose', 'Scopo', [['', 'Nessuno'], ['saving', 'Risparmio']], '')}
+          <label class="check" id="twb-row" hidden><input type="checkbox" name="twb"><span>Prendili dal budget settimanale</span></label>
+          <div class="small muted" id="twb-hint" hidden>La cifra conta come <b>speso della settimana</b> e la riserva del budget sul conto spese scende della stessa somma: così non resta "vincolato oltre il saldo". Se non la spunti, il denaro esce dal libero e il budget non cambia.</div></div>
         ${select('catExpense', 'Categoria', catOpts('expense'), 'cat_other', { cls: 'only-expense', change: 'tx-budget-hint' })}
         <label class="check only-expense" id="wb-row" hidden><input type="checkbox" name="wb" data-change="tx-wb-touch"><span>Conta nel budget settimanale</span></label>
         <div class="small only-expense" id="budget-hint" aria-live="polite"></div>
@@ -99,7 +101,7 @@ export function createActions(api) {
       onSubmit: async (v) => {
         const cents = money(v.amount);
         if (v.kind === 'transfer') {
-          await api.commit((s, c) => C.addTransfer(s, c, { fromAccountId: v.from, toAccountId: v.to, cents, date: v.date, note: v.note2, purpose: v.purpose || null }));
+          await api.commit((s, c) => C.addTransfer(s, c, { fromAccountId: v.from, toAccountId: v.to, cents, date: v.date, note: v.note2, purpose: v.purpose || null, weeklyBudget: v.twb === 'on' && budgetOn() && v.from === st().settings.budget.accountId }));
         } else {
           await api.commit((s, c) => C.addTransaction(s, c, { accountId: v.account, date: v.date, cents: v.kind === 'expense' ? -cents : cents, kind: v.kind, categoryId: v.kind === 'expense' ? v.catExpense : v.catIncome, fundId: v.kind === 'expense' && v.fund && v.fund !== st().settings.budget.fundId ? v.fund : null, weeklyBudget: v.kind === 'expense' && budgetOn() && !(v.fund && v.fund !== st().settings.budget.fundId) ? v.wb === 'on' : null, note: v.note }));
         }
@@ -107,7 +109,7 @@ export function createActions(api) {
         if (v.kind === 'expense' && snap().freeByAccount[v.account] < 0) overboundSheet(v.account);
       },
     });
-    setTimeout(() => changes['tx-budget-hint']?.({ form: document.querySelector('form.sheet') }), 0);
+    setTimeout(() => { const f = document.querySelector('form.sheet'); changes['tx-budget-hint']?.({ form: f }); changes['tx-transfer-wb']?.({ form: f }); }, 0);
   }
   /** Dopo una spesa che porta il libero di un conto sotto zero: spiega perché e offre i rimedi immediati. */
   function overboundSheet(accountId) {
@@ -180,7 +182,7 @@ export function createActions(api) {
     api.openSheet({
       title: 'Trasferimento', submit: null, cancel: 'Chiudi',
       body: html`<div class="card"><div class="big num stat-big">${amt(t.cents)}</div><div class="kv mt12"><span class="k">Da</span><span>${nm(t.fromAccountId)}</span><span class="k">A</span><span>${nm(t.toAccountId)}</span><span class="k">Data</span><span>${formatDateLong(t.date)}</span>${t.note ? html`<span class="k">Nota</span><span>${t.note}</span>` : ''}${t.status === 'void' ? html`<span class="k">Annullato</span><span>${t.voidReason}</span>` : ''}</div></div>
-        <div class="note">Non è un'entrata né una spesa: non incide su budget e totali.</div>
+        ${t.weeklyBudget ? html`<div class="note"><b>Preso dal budget settimanale</b>: conta come speso della settimana${t.budgetReleaseCents ? ` e ha liberato ${formatEuro(t.budgetReleaseCents)} di riserva sul conto spese` : ''}.</div>` : html`<div class="note">Non è un'entrata né una spesa: non incide su budget e totali.</div>`}
         ${t.status === 'posted' ? html`<button class="btn danger block" data-action="void-transfer" data-id="${t.id}">Annulla trasferimento</button>` : ''}`,
     });
   }
@@ -959,6 +961,13 @@ export function createActions(api) {
       const t = estimateTaxes(gross, tp);
       set('gross', formatEuro(gross)); set('base', formatEuro(t.base)); set('inps', formatEuro(t.inps)); set('imp', formatEuro(t.imposta));
       set('tax', formatEuro(t.total)); set('net', formatEuro(t.netAfter)); set('pct', (t.total / gross * 100).toFixed(1).replace('.', ',') + '%');
+    },
+    'tx-transfer-wb': (el) => {   // la spunta compare solo se il trasferimento parte dal conto spese del budget finanziato
+      const f = el.form; if (!f) return;
+      const row = f.querySelector('#twb-row'), hint = f.querySelector('#twb-hint'); if (!row) return;
+      const b = st().settings.budget;
+      const ok = budgetOn() && f.elements.from?.value === b.accountId;
+      row.hidden = !ok; if (hint) hint.hidden = !ok; if (!ok && f.elements.twb) f.elements.twb.checked = false;
     },
     'tx-wb-touch': (el) => { if (el.form) el.form.dataset.wbTouched = '1'; changes['tx-budget-hint']({ form: el.form }); },
     'tx-budget-hint': (el) => {

@@ -36,6 +36,13 @@ export function budgetStatus(state, today) {
     const ws = weekStart(t.date, startsOn);
     spentByWeek.set(ws, (spentByWeek.get(ws) ?? 0) - t.cents);
   }
+  // Trasferimenti "presi dal budget settimanale": contano come speso della settimana in cui avvengono.
+  for (const t of state.transfers) {
+    if (t.status !== 'posted' || t.weeklyBudget !== true) continue;
+    if (t.date < b.startDate || t.date > today) continue;
+    const w = weekStart(t.date, startsOn);
+    spentByWeek.set(w, (spentByWeek.get(w) ?? 0) + t.cents);
+  }
   // RINUNCIA: un "Rilascia" fatto a mano sul fondo budget, sul conto spese, vuol dire "questa parte della settimana non la uso":
   // riduce il residuo (nei limiti di ciò che restava) e non si riporta. Gli sblocchi automatici dell'app non contano.
   const givenByWeek = new Map();

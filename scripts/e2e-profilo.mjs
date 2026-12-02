@@ -71,6 +71,17 @@ await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeou
 step('RISERVE AUTOMATICHE spente di partenza; fondo di una scadenza con importo modificabile');
 await g.evaluate(() => { location.hash = '#/settings/budget'; }); await g.waitForSelector('button[data-action=toggle-auto-funding]');
 assert.ok(/Accendi le riserve automatiche/.test(await g.locator('.screen').innerText()), 'riserve automatiche spente di partenza');
+step('TRASFERIMENTO dal conto spese: spunta "Prendili dal budget settimanale"');
+await g.evaluate(() => { location.hash = '#/moves'; }); await g.waitForSelector('.fab'); await g.click('.fab'); await g.waitForSelector('.sheet');
+await g.click('.sheet .seg label:has-text("Trasferimento")');
+const accNames = await g.locator('.sheet select[name=from] option').allTextContents();
+await g.selectOption('.sheet select[name=from]', { label: accNames.find((n) => /Spese/.test(n)) });
+await g.waitForFunction(() => document.querySelector('#twb-row') && !document.querySelector('#twb-row').hidden);
+await g.selectOption('.sheet select[name=from]', { label: accNames.find((n) => !/Spese/.test(n)) });
+await g.waitForFunction(() => document.querySelector('#twb-row').hidden === true);
+await gshot('41j-trasferimento-budget');
+await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
+await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('Sposta fondo: elenco per conto con spunte, un bonifico per parte');
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
