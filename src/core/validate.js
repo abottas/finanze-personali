@@ -57,6 +57,7 @@ export function validateState(st) {
     else if ((t.kind === 'expense' || t.kind === 'investment') && t.cents > 0) bad(`movimento ${t.id}: uscita con segno positivo`);
     if (!['income', 'expense', 'investment', 'adjustment'].includes(t.kind)) bad(`movimento ${t.id}: tipo non valido`);
     if (t.weeklyBudget != null && typeof t.weeklyBudget !== 'boolean') bad(`movimento ${t.id}: flag budget non valido`);
+    if (t.budgetParts != null && (!Array.isArray(t.budgetParts) || t.budgetParts.some((q) => !isDate(q.week) || !isCents(q.cents) || q.cents <= 0) || (t.status === 'posted' && t.budgetParts.reduce((x, q) => x + q.cents, 0) !== -t.cents))) bad(`movimento ${t.id}: ripartizione del budget non valida`);
     if (!['posted', 'void'].includes(t.status)) bad(`movimento ${t.id}: stato non valido`);
     if (t.categoryId != null && !has('categories', t.categoryId)) bad(`movimento ${t.id}: categoria inesistente`);
     if (t.fundId != null) {
@@ -139,6 +140,7 @@ export function validateState(st) {
     if (!['none', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(p.recurrence)) bad(`acquisto ${p.id}: ricorrenza non valida`);
     if (p.confirm != null && !['active', 'date'].includes(p.confirm)) bad(`acquisto ${p.id}: stato di conferma non valido`);
     if (p.weeklyBudget != null && typeof p.weeklyBudget !== 'boolean') bad(`acquisto ${p.id}: flag budget non valido`);
+    if (p.budgetParts != null && (!Array.isArray(p.budgetParts) || p.budgetParts.some((q) => !isDate(q.week) || !isCents(q.cents) || q.cents <= 0))) bad(`acquisto ${p.id}: ripartizione del budget non valida`);
     if (!['purchase', 'extraordinary', 'subscription', 'renewal', 'investment'].includes(p.kind)) bad(`acquisto ${p.id}: tipo non valido`);
     if (p.categoryId != null && !has('categories', p.categoryId)) bad(`acquisto ${p.id}: categoria inesistente`);
     if (!Number.isInteger(p.remindDays) || p.remindDays < 0 || p.remindDays > 30) bad(`acquisto ${p.id}: promemoria non valido`);

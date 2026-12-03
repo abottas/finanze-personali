@@ -3,7 +3,7 @@
 // Le previsioni non toccano mai i saldi reali: sono calcolate al volo, mai memorizzate.
 import { snapshot } from './derive.js';
 import { addDays, addMonths, diffDays, daysInMonth } from './dates.js';
-import { budgetStatus } from './budget.js';
+import { budgetStatus, budgetWeeksModel } from './budget.js';
 import { mulBp, mulRatio } from './money.js';
 import { suggestedSetAside } from './tax.js';
 
@@ -44,17 +44,22 @@ export function forecast(state, today, days = state.settings.forecastDays) {
   const bs = budgetStatus(state, today);
   if (bs.baseCents > 0) {
     const bf = state.settings.budget.fundId ? snap.funds[state.settings.budget.fundId]?.available ?? 0 : 0;
-    if (bs.started && bs.remainingCents > 0) {
-      const unfunded = Math.max(0, bs.remainingCents - Math.min(bf, bs.remainingCents));
-      events.push({ date: today, kind: 'budget', label: 'Budget settimana (residuo)', total: -bs.remainingCents, free: unfunded ? -unfunded : 0, prudent: true });
+    const weeks = budgetWeeksModel(state, today, Math.ceil(days / 7) + 1).weeks;
+    const needAt = (w) => weeks.find((x) => x.weekStart === w)?.need ?? Math.max(0, bs.baseCents);
+    const curNeed = bs.needCents;
+    if (bs.started && curNeed > 0) {
+      const unfunded = Math.max(0, curNeed - Math.min(bf, curNeed));
+      events.push({ date: today, kind: 'budget', label: 'Budget settimana (residuo)', total: -curNeed, free: unfunded ? -unfunded : 0, prudent: true });
     }
     // Settimane già finanziate in anticipo: la parte riservata oltre la settimana corrente non pesa di nuovo sul libero.
-    let pre = Math.max(0, bf - Math.max(0, bs.remainingCents));
+    // Ogni settimana pesa per il SUO importo (budget − riduzioni − già speso), non per un importo uguale per tutte.
+    let pre = Math.max(0, bf - curNeed);
     let ws = addDays(bs.weekStart, 7);
     while (ws <= end) {
       if (ws >= state.settings.budget.startDate) {
-        const cover = Math.min(pre, bs.baseCents); pre -= cover;
-        events.push({ date: ws, kind: 'budget', label: 'Budget settimanale', total: -bs.baseCents, free: -(bs.baseCents - cover), prudent: true });
+        const need = needAt(ws);
+        const cover = Math.min(pre, need); pre -= cover;
+        if (need > 0) events.push({ date: ws, kind: 'budget', label: 'Budget settimanale', total: -need, free: -(need - cover), prudent: true });
       }
       ws = addDays(ws, 7);
     }

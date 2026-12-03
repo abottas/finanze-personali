@@ -11,7 +11,7 @@ import { COLOR_KEYS, BANKS } from './palette.js';
 import { snapshot, balanceOf } from './derive.js';
 import { validateState } from './validate.js';
 import { appendAudit } from './audit.js';
-import { budgetFundLevel, budgetStatus, countsInWeeklyBudget } from './budget.js';
+import { budgetFundLevel, budgetStatus, countsInWeeklyBudget, checkBudgetParts, budgetWeeksModel } from './budget.js';
 import { validateProfile } from './profile.js';
 
 async function mutate(state, ctx, fn) {
@@ -120,10 +120,11 @@ function syncRefill(s, t, log) {
   if (wantId) { t.refillFundId = wantId; t.refillCents = want; } else { delete t.refillFundId; delete t.refillCents; }
 }
 
-export function addTransaction(state, ctx, { accountId, date = ctx.today, cents, kind, categoryId = null, fundId = null, note = '', receivableId = null, plannedId = null, weeklyBudget = null }) {
+export function addTransaction(state, ctx, { accountId, date = ctx.today, cents, kind, categoryId = null, fundId = null, note = '', receivableId = null, plannedId = null, weeklyBudget = null, budgetParts = null }) {
   return mutate(state, ctx, (s, log) => {
     req(['income', 'expense', 'investment', 'adjustment'].includes(kind), 'tipo', 'Tipo di movimento non valido');
     const t = { id: ctx.newId(), accountId, date, cents, kind, categoryId, fundId, receivableId, plannedId, note: cleanNote(note), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso, weeklyBudget: kind === 'expense' && typeof weeklyBudget === 'boolean' ? weeklyBudget : null };
+    if (kind === 'expense' && budgetParts) { const why = checkBudgetParts(s, budgetParts, -cents); req(!why, 'ripartizione', why); t.budgetParts = budgetParts.map((q) => ({ week: q.week, cents: q.cents })); if (t.weeklyBudget == null) t.weeklyBudget = true; }
     checkTxFields(s, ctx, t);
     s.transactions.push(t);
     syncRefill(s, t, log);
@@ -143,40 +144,71 @@ export function addTransaction(state, ctx, { accountId, date = ctx.today, cents,
 function linkBudget(s, ctx, t, log) {
   const b = s.settings.budget;
   if (!b.fundId || !b.accountId || b.weeklyCents <= 0 || t.kind !== 'expense' || t.fundId || (t.plannedId && t.weeklyBudget !== true)) return;
-  if (t.date < b.startDate || t.date < weekStart(ctx.today, s.settings.weekStartsOn)) return;
+  if (t.date < b.startDate) return;
   if (!countsInWeeklyBudget(s, t)) return;
   const fund = s.funds.find((f) => f.id === b.fundId);
   if (!fund || fund.archived) return;
   const amount = -t.cents;
-  const avail = snapshot(s).funds[fund.id].byAccount[b.accountId] ?? 0;
-  if (t.accountId !== b.accountId) {
-    // Spesa di un ALTRO conto segnata come "budget settimanale": il fondo non può pagarla (il denaro esce da un altro conto),
-    // ma la settimana la conta: si libera la riserva sul conto spese (quel denaro resta lì, ora libero). Reversibile.
-    const rel = Math.min(avail, amount);
-    if (rel > 0) {
-      const al = pushAllocation(s, ctx, fund.id, -rel, 'release', 'Spesa budget da un altro conto', null, b.accountId);
-      t.budgetReleaseCents = rel;
-      log('release', 'allocation', al.id, null, al, `Spesa del budget pagata da un altro conto: liberati ${formatEuro(rel)} sul conto spese`);
+  const curWeek = weekStart(ctx.today, s.settings.weekStartsOn);
+  const split = Array.isArray(t.budgetParts) && t.budgetParts.length > 0;
+  const reserveAt = (accountId) => snapshot(s).funds[fund.id].byAccount[accountId] ?? 0;
+  if (!split) {
+    if (t.date < curWeek) return;
+    const avail = reserveAt(b.accountId);
+    if (t.accountId !== b.accountId) {
+      // Spesa di un ALTRO conto segnata come "budget settimanale": il fondo non può pagarla (il denaro esce da un altro conto),
+      // ma la settimana la conta: si libera la riserva sul conto spese (quel denaro resta lì, ora libero). Reversibile.
+      const rel = Math.min(avail, amount);
+      if (rel > 0) {
+        const al = pushAllocation(s, ctx, fund.id, -rel, 'release', 'Spesa budget da un altro conto', null, b.accountId);
+        t.budgetReleaseCents = rel;
+        log('release', 'allocation', al.id, null, al, `Spesa del budget pagata da un altro conto: liberati ${formatEuro(rel)} sul conto spese`);
+      }
+      return;
+    }
+    if (avail >= amount) { t.fundId = fund.id; return; }
+    if (avail > 0) {
+      // Sforo: la parte coperta dal fondo viene "consumata" liberandola, il resto era già libero.
+      const al = pushAllocation(s, ctx, fund.id, -avail, 'release', 'Budget esaurito: sforo', null, b.accountId);
+      log('release', 'allocation', al.id, null, al, `Sforo del budget: usati ${formatEuro(avail)} del fondo, ${formatEuro(amount - avail)} dal denaro libero`);
     }
     return;
   }
-  if (avail >= amount) { t.fundId = fund.id; return; }
-  if (avail > 0) {
-    // Sforo: la parte coperta dal fondo viene "consumata" liberandola, il resto era già libero.
-    const al = pushAllocation(s, ctx, fund.id, -avail, 'release', 'Budget esaurito: sforo', null, b.accountId);
-    log('release', 'allocation', al.id, null, al, `Sforo del budget: usati ${formatEuro(avail)} del fondo, ${formatEuro(amount - avail)} dal denaro libero`);
+  // SPESA RIPARTITA su più settimane: per ogni quota si libera la riserva giusta (settimana corrente → conto spese, settimane future → altri conti).
+  const released = {};
+  const take = (accountId, cents, note) => {
+    const rel = Math.min(reserveAt(accountId), cents);
+    if (rel <= 0) return 0;
+    const al = pushAllocation(s, ctx, fund.id, -rel, 'release', note, null, accountId);
+    log('release', 'allocation', al.id, null, al, `${note}: liberati ${formatEuro(rel)}`);
+    released[accountId] = (released[accountId] ?? 0) + rel;
+    return rel;
+  };
+  for (const q of t.budgetParts) {
+    if (q.week < curWeek) continue;                                   // settimana passata: conta nello storico, nessuna riserva da muovere
+    let left = q.cents;
+    if (q.week === curWeek) left -= take(b.accountId, left, 'Spesa budget (quota della settimana corrente)');
+    else {
+      const others = Object.entries(snapshot(s).funds[fund.id].byAccount).filter(([id, c]) => id !== b.accountId && c > 0).sort((x, y) => y[1] - x[1]);
+      for (const [id] of others) { if (left <= 0) break; left -= take(id, left, `Spesa budget (quota della settimana ${q.week})`); }
+    }
   }
+  const list = Object.entries(released).map(([accountId, cents]) => ({ accountId, cents }));
+  if (list.length) t.budgetReleased = list;
 }
-/** Annulla/ricalcola una spesa di altro conto che aveva liberato la riserva del budget: la riserva torna (nei limiti del libero). */
+/** Annulla/ricalcola una spesa che aveva liberato riserve del budget: le riserve tornano (nei limiti del libero di ciascun conto). */
 function unreleaseBudget(s, ctx, t, log) {
-  const rel = t.budgetReleaseCents ?? 0;
-  delete t.budgetReleaseCents;
+  const list = [...(t.budgetReleased ?? [])];
+  if (t.budgetReleaseCents) list.push({ accountId: s.settings.budget.accountId, cents: t.budgetReleaseCents });
+  delete t.budgetReleased; delete t.budgetReleaseCents;
   const b = s.settings.budget;
-  if (rel <= 0 || !b.fundId || !b.accountId || !s.funds.some((f) => f.id === b.fundId && !f.archived)) return;
-  const back = Math.min(rel, Math.max(0, snapshot(s).freeByAccount[b.accountId] ?? 0));
-  if (back > 0) {
-    const al = pushAllocation(s, ctx, b.fundId, back, 'assign', 'Spesa budget modificata o annullata: riserva ripristinata', null, b.accountId);
-    log('allocate', 'allocation', al.id, null, al, `Riserva del budget ripristinata: ${formatEuro(back)}`);
+  if (!list.length || !b.fundId || !s.funds.some((f) => f.id === b.fundId && !f.archived)) return;
+  for (const { accountId, cents } of list) {
+    const back = Math.min(cents, Math.max(0, snapshot(s).freeByAccount[accountId] ?? 0));
+    if (back > 0) {
+      const al = pushAllocation(s, ctx, b.fundId, back, 'assign', 'Spesa budget modificata o annullata: riserva ripristinata', null, accountId);
+      log('allocate', 'allocation', al.id, null, al, `Riserva del budget ripristinata: ${formatEuro(back)}`);
+    }
   }
 }
 
@@ -185,7 +217,7 @@ export function updateTransaction(state, ctx, id, patch) {
     const t = find(s.transactions, id, 'Movimento');
     req(t.status === 'posted', 'annullato', 'Il movimento è annullato e non modificabile');
     const before = copy(t);
-    const allowed = ['accountId', 'date', 'cents', 'categoryId', 'fundId', 'note', 'weeklyBudget'];
+    const allowed = ['accountId', 'date', 'cents', 'categoryId', 'fundId', 'note', 'weeklyBudget', 'budgetParts'];
     for (const k of Object.keys(patch)) {
       req(allowed.includes(k), 'campo_non_modificabile', `Campo non modificabile: ${k}`);
     }
@@ -199,6 +231,10 @@ export function updateTransaction(state, ctx, id, patch) {
     const snapWithout = snapshot(s);
     t.status = 'posted';
     Object.assign(t, patch);
+    if (patch.budgetParts !== undefined) {
+      if (patch.budgetParts === null) delete t.budgetParts;
+      else { const why = checkBudgetParts(s, patch.budgetParts, -t.cents); req(!why, 'ripartizione', why); t.budgetParts = patch.budgetParts.map((q) => ({ week: q.week, cents: q.cents })); }
+    } else if (patch.cents !== undefined && t.budgetParts) delete t.budgetParts;   // importo cambiato: la ripartizione non vale più
     if (patch.note !== undefined) t.note = cleanNote(patch.note);
     t.updatedAt = ctx.nowIso;
     checkTxFields(s, ctx, t, snapWithout);
@@ -208,7 +244,7 @@ export function updateTransaction(state, ctx, id, patch) {
     }
     syncRefill(s, t, log);
     log('update', 'transaction', id, before, copy(t));
-    if (budgetLinked || (!t.fundId && ['cents', 'weeklyBudget', 'accountId', 'categoryId', 'date'].some((k) => patch[k] !== undefined))) linkBudget(s, ctx, t, log);
+    if (budgetLinked || (!t.fundId && ['cents', 'weeklyBudget', 'accountId', 'categoryId', 'date', 'budgetParts'].some((k) => patch[k] !== undefined))) linkBudget(s, ctx, t, log);
   });
 }
 
@@ -401,7 +437,7 @@ export function assignToFund(state, ctx, fundId, cents, note = '', accountId = n
     log('allocate', 'allocation', al.id, null, al, `Assegnati ${formatEuro(cents)} a "${f.name}" su ${acc.name} (movimento virtuale, nessun bonifico)`);
   });
 }
-export function releaseFromFund(state, ctx, fundId, cents, note = '', accountId = null) {
+export function releaseFromFund(state, ctx, fundId, cents, note = '', accountId = null, { budgetWeek = null } = {}) {
   return mutate(state, ctx, (s, log) => {
     const f = find(s.funds, fundId, 'Fondo');
     assertCents(cents);
@@ -412,7 +448,12 @@ export function releaseFromFund(state, ctx, fundId, cents, note = '', accountId 
     const avail = acc ? (by[acc] ?? 0) : 0;
     req(cents <= avail, 'disponibile_insufficiente', `Su quel conto il fondo ha riservato solo ${formatEuro(avail)}`);
     const al = pushAllocation(s, ctx, fundId, -cents, 'release', note, null, acc);
-    al.manual = true;                                   // rilascio fatto dall'utente (il budget lo legge come "rinuncia" alla parte della settimana)
+    al.manual = true;                                   // rilascio fatto dall'utente: sul fondo budget riduce il budget di UNA settimana
+    if (fundId === s.settings.budget.fundId) {
+      const w = budgetWeek ?? weekStart(ctx.today, s.settings.weekStartsOn);
+      req(weekStart(w, s.settings.weekStartsOn) === w && w >= weekStart(ctx.today, s.settings.weekStartsOn), 'settimana', 'Scegli la settimana corrente o una futura');
+      al.budgetWeek = w;
+    }
     log('release', 'allocation', al.id, null, al, `Rilasciati ${formatEuro(cents)} da "${f.name}" al denaro libero di ${accName(s, acc)}`);
   });
 }
@@ -627,7 +668,7 @@ export function closeReceivable(state, ctx, id, note = '') {
 }
 
 // ───────────────────── Acquisti programmati / spese straordinarie ─────────────────────
-export function addPlanned(state, ctx, { name, kind = 'purchase', cents, dueDate, priority = 2, accountId, fundMode = 'new', fundId = null, recurrence = 'none', categoryId = 'cat_other', autoPay = false, remindDays = 2, confirm = null, origin = null, toAccountId = null, autoExecute = false, fundingAccountId = null, leadDays = 0, weeklyBudget = false }) {
+export function addPlanned(state, ctx, { name, kind = 'purchase', cents, dueDate, priority = 2, accountId, fundMode = 'new', fundId = null, recurrence = 'none', categoryId = 'cat_other', autoPay = false, remindDays = 2, confirm = null, origin = null, toAccountId = null, autoExecute = false, fundingAccountId = null, leadDays = 0, weeklyBudget = false, budgetParts = null }) {
   return mutate(state, ctx, (s, log) => {
     find(s.accounts, accountId, 'Conto');
     if (weeklyBudget) req(s.settings.budget.fundId && kind !== 'investment' && !toAccountId, 'budget_non_applicabile', 'Il budget settimanale vale solo per una spesa e con il budget finanziato');
@@ -637,6 +678,7 @@ export function addPlanned(state, ctx, { name, kind = 'purchase', cents, dueDate
     req(cents > 0, 'importo', 'L\'importo deve essere positivo');
     req(isDate(dueDate), 'data_non_valida', 'Data non valida');
     const p = { id: ctx.newId(), name: needName(name), kind, cents, dueDate, anchorDay: Number(dueDate.slice(8)), priority, accountId, fundId: null, recurrence, status: 'planned', createdAt: ctx.nowIso, categoryId, autoPay: !!autoPay, remindDays, confirm, origin, toAccountId, autoExecute: !!autoExecute && !!toAccountId, fundingAccountId: fundingAccountId || null, leadDays, weeklyBudget: weeklyBudget === true ? true : null };
+    if (p.weeklyBudget && budgetParts) { req(recurrence === 'none', 'ripartizione', 'La ripartizione su più settimane vale per una spesa singola'); const why = checkBudgetParts(s, budgetParts, cents); req(!why, 'ripartizione', why); p.budgetParts = budgetParts.map((q) => ({ week: q.week, cents: q.cents })); }
     if (fundMode === 'new' && !p.weeklyBudget) {
       const f = { id: ctx.newId(), name: `Per: ${p.name}`.slice(0, 80), kind: 'planned', accountId, goal: null, plannedId: p.id, archived: false, createdAt: ctx.nowIso, color: 'purple', icon: '🛍️', parentId: null, provisional: false, origin: null };
       s.funds.push(f);
@@ -679,7 +721,12 @@ export function updatePlanned(state, ctx, id, patch) {
       req(patch.weeklyBudget === null || typeof patch.weeklyBudget === 'boolean', 'flag', 'Valore non valido');
       if (patch.weeklyBudget === true) req(s.settings.budget.fundId && p.kind !== 'investment' && !p.toAccountId && !p.fundId, 'budget_non_applicabile', 'Serve il budget finanziato, una spesa senza fondo collegato');
       p.weeklyBudget = patch.weeklyBudget === true ? true : null;
+      if (!p.weeklyBudget) delete p.budgetParts;
     }
+    if (patch.budgetParts !== undefined) {
+      if (patch.budgetParts === null) delete p.budgetParts;
+      else { req(p.weeklyBudget === true && p.recurrence === 'none', 'ripartizione', 'Serve una spesa singola "dal budget settimanale"'); const why = checkBudgetParts(s, patch.budgetParts, patch.cents ?? p.cents); req(!why, 'ripartizione', why); p.budgetParts = patch.budgetParts.map((q) => ({ week: q.week, cents: q.cents })); }
+    } else if (patch.cents !== undefined && p.budgetParts) delete p.budgetParts;      // importo cambiato: la ripartizione non vale più
     if (patch.leadDays !== undefined) { req(Number.isInteger(patch.leadDays) && patch.leadDays >= 0 && patch.leadDays <= 14, 'giorni', 'Giorni di anticipo da 0 a 14'); p.leadDays = patch.leadDays; }
     if (!p.toAccountId) p.autoExecute = false;
     log('update', 'planned', id, before, copy(p));
@@ -731,7 +778,7 @@ export function completePlanned(state, ctx, { id, date = ctx.today, cents, accou
     } else {
       const isInvest = p.kind === 'investment';          // un PAC senza destinazione è un movimento di investimento, non una spesa
       const f = !isInvest && useFund && p.fundId ? s.funds.find((x) => x.id === p.fundId) : null;
-      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, plannedDueDate: p.dueDate, weeklyBudget: !isInvest && p.weeklyBudget === true ? true : null, note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
+      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, plannedDueDate: p.dueDate, weeklyBudget: !isInvest && p.weeklyBudget === true ? true : null, ...(!isInvest && p.weeklyBudget === true && p.recurrence === 'none' && Array.isArray(p.budgetParts) && p.budgetParts.reduce((x, q) => x + q.cents, 0) === amount ? { budgetParts: p.budgetParts.map((q) => ({ week: q.week, cents: q.cents })) } : {}), note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
       checkTxFields(s, ctx, t);
       s.transactions.push(t);
       doneId = t.id;
@@ -1051,13 +1098,13 @@ export function runBudgetFunding(state, ctx, { force = false, releaseOnly = fals
     if (acc.balanceUnknown) { res.skipped = 'saldo_da_aggiornare'; return res; }
     if (ctx.today < b.startDate) { res.skipped = 'non_iniziato'; return res; }
     const bs = budgetStatus(s, ctx.today);
-    const cur = Math.max(0, bs.remainingCents);                  // ciò che RESTA della settimana corrente (già dedotto speso e rinunce) → sul conto spese
+    const cur = bs.needCents;                                    // quanto deve restare riservato per la settimana corrente (base − riduzioni − già speso) → sul conto spese
     const snap = snapshot(s);
     const by = snap.funds[f.id].byAccount;
     let haveAcc = by[acc.id] ?? 0;
     // Nuova settimana e riporto spento: l'avanzo della settimana scorsa torna LIBERO (non si somma alla settimana nuova).
     if (!b.lastFundedWeek || b.lastFundedWeek < wk) {
-      if (!b.carryOver && haveAcc > 0) {
+      if (haveAcc > 0) {                                          // settimane indipendenti: nessun riporto, l'avanzo torna libero
         const rel = Math.min(haveAcc, Math.max(0, bs.prevWeekRemainingCents));
         if (rel > 0) {
           const al = pushAllocation(s, ctx, f.id, -rel, 'release', 'Budget: avanzo della settimana scorsa tornato libero', null, acc.id);
@@ -1125,7 +1172,15 @@ export function fundAdvanceWeeks(state, ctx, { weeks, accountId }) {
     req(!src.archived && src.type !== 'investment', 'conto_non_valido', 'Scegli un conto liquido');
     req(src.id !== b.accountId, 'conto_non_valido', 'Scegli un conto diverso dal conto spese');
     req(!src.balanceUnknown, 'saldo_da_aggiornare', `Aggiorna prima il saldo di ${src.name}`);
-    const want = weeks * b.weeklyCents;
+    // Si estende la copertura di N settimane in più, IN ORDINE, ciascuna col suo importo (base − riduzioni − già speso).
+    const m = budgetWeeksModel(s, ctx.today, 40);
+    const by = snapshot(s).funds[b.fundId].byAccount;
+    const R = Object.values(by).reduce((t, c) => t + Math.max(0, c), 0);
+    let cum = 0, lastFunded = -1;
+    const wk = m.weeks.filter((w) => w.weekStart >= m.current);
+    wk.forEach((w, i) => { cum += w.need; if (R >= cum) lastFunded = i; });
+    const target = wk.slice(0, lastFunded + 1 + weeks).reduce((t, w) => t + w.need, 0);
+    const want = Math.max(0, target - R);
     const give = Math.min(want, Math.max(0, snapshot(s).freeByAccount[src.id]));
     const before = copy(b);
     b.sourceAccountId = src.id;                                    // conto proposto la volta dopo
@@ -1134,7 +1189,7 @@ export function fundAdvanceWeeks(state, ctx, { weeks, accountId }) {
       log('allocate', 'allocation', al.id, null, al, `Settimane in anticipo riservate: ${formatEuro(give)} su ${src.name} (richiesti ${formatEuro(want)})`);
     }
     log('update', 'budget', 'budget', before, copy(b));
-    return { reserved: give, shortfall: want - give, wanted: want };
+    return { reserved: give, shortfall: want - give, wanted: want, weeksTargeted: wk.slice(lastFunded + 1, lastFunded + 1 + weeks).map((w) => w.weekStart) };
   });
 }
 

@@ -332,3 +332,6 @@ button.item:active { opacity: .6; }
 .day { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .day .day-total { font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; font-weight: 700; color: var(--text); }
 .s.pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.split-row { grid-template-columns: 1fr 120px; align-items: center; margin-bottom: 6px; }
+.split-row input.money { min-height: 44px; font-size: 18px; padding: 8px 12px; }
+.weeks .list.wk .item { padding-top: 8px; padding-bottom: 8px; }

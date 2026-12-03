@@ -12,13 +12,13 @@ import { parseEuro, formatEuro, toInputValue } from '../core/money.js';
 import { snapshot, fundNeed, pendingTransfers } from '../core/derive.js';
 import { proposeAllocation } from '../core/allocation.js';
 import { buildDemoState } from '../core/demo.js';
-import { formatDate, formatDateLong, addDays as addDaysF } from '../core/dates.js';
+import { formatDate, formatDateLong, addDays as addDaysF, weekStart as weekStartD } from '../core/dates.js';
 import { createBackup, verifyBackup } from '../crypto/backup.js';
 import { checkPasswordStrength, MIN_PASSWORD_LENGTH } from '../crypto/vault.js';
 import { runIntegrityChecks } from '../core/integrity.js';
 import { estimateTaxes, grossForNet, estimateAnnual } from '../core/tax.js';
 import { aiExportJson } from '../core/export-ai.js';
-import { budgetStatus, countsInWeeklyBudget } from '../core/budget.js';
+import { budgetStatus, countsInWeeklyBudget, budgetWeeksModel } from '../core/budget.js';
 import { situationCsv, statsCsv, forecastSummaryCsv, forecastDetailCsv } from '../core/reports.js';
 
 const ACC_TYPES = [['checking', 'Conto corrente'], ['savings', 'Risparmio'], ['cash', 'Contanti'], ['investment', 'Investimento (PAC) · non è liquidità'], ['other', 'Altro']];
@@ -51,6 +51,33 @@ export function createActions(api) {
   const fundOpts = () => [['', 'Nessuno'], ...st().funds.filter((f) => !f.archived).map((f) => [f.id, `${f.name} · ${st().accounts.find((a) => a.id === f.accountId)?.name ?? ''}`])];
   const snap = () => snapshot(st());
   const budgetOn = () => !!st().settings.budget.fundId && st().settings.budget.weeklyCents > 0;   // budget finanziato: la spunta è esplicita
+
+  // ───────────── Settimane del budget: scelta di una o più settimane (ripartizione) ─────────────
+  const weekChoices = (n = 8) => budgetWeeksModel(st(), app.today, n).weeks.filter((w) => w.weekStart >= budgetWeeksModel(st(), app.today, 0).current).slice(0, n);
+  const weekLabel = (w) => `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · restano ${formatEuro(w.remaining)}`;
+  /** Selettore: una settimana (proposta: quella della data) oppure "Ripartisci" su più settimane con un importo ciascuna. */
+  const weekPicker = (id, { parts = null, defaultWeek = null, visible = false } = {}) => {
+    const ws = weekChoices(8);
+    const sel = (parts && parts.length === 1 ? parts[0].week : defaultWeek) ?? ws[0]?.weekStart;
+    return html`<div id="${id}" ${visible ? '' : raw('hidden')}>
+      <label class="field"><span>Da quale settimana</span><select name="bweek">${ws.map((w) => html`<option value="${w.weekStart}" ${w.weekStart === sel ? raw('selected') : ''}>${weekLabel(w)}</option>`)}</select><small class="hint">Di solito la settimana in corso, ma decidi tu: puoi anticiparla a una settimana futura.</small></label>
+      <label class="check"><input type="checkbox" name="bsplit" data-change="tx-split-toggle" ${parts && parts.length > 1 ? raw('checked') : ''}><span>Ripartisci su più settimane</span></label>
+      <div class="split" ${parts && parts.length > 1 ? '' : raw('hidden')}>${ws.slice(0, 6).map((w, i) => html`<div class="field-row split-row"><div class="small">${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''}<br><span class="muted">restano ${formatEuro(w.remaining)}</span></div><input class="money sm" name="bw_${i}" data-week="${w.weekStart}" inputmode="decimal" placeholder="0,00" autocomplete="off" data-change="tx-split-toggle" data-live value="${parts && parts.length > 1 ? (parts.find((q) => q.week === w.weekStart) ? toInputValue(parts.find((q) => q.week === w.weekStart).cents) : '') : ''}"></div>`)}
+        <div class="small" id="split-sum"></div></div></div>`;
+  };
+  /** Legge la scelta: null = nessuna ripartizione esplicita (vale la settimana della data); altrimenti [{week, cents}]. */
+  const readWeekParts = (v, form, amountCents, dateStr) => {
+    if (!form.querySelector('#wb-weeks, #pl-weeks, #pl-weeks-edit')) return null;
+    if (v.bsplit === 'on') {
+      const parts = [...form.querySelectorAll('input[data-week]')].map((i) => ({ week: i.dataset.week, cents: String(i.value).trim() ? parseEuro(i.value) : 0 })).filter((q) => q.cents > 0);
+      if (parts.some((q) => q.cents == null)) throw new AppError('importo', 'Importo per settimana non valido');
+      const sum = parts.reduce((t, q) => t + q.cents, 0);
+      if (sum !== amountCents) throw new AppError('ripartizione', `Hai ripartito ${formatEuro(sum)} su ${formatEuro(amountCents)}: la somma deve coincidere`);
+      return parts;
+    }
+    const wkOfDate = dateStr ? weekStartD(dateStr, st().settings.weekStartsOn) : null;
+    return v.bweek && v.bweek !== wkOfDate ? [{ week: v.bweek, cents: amountCents }] : null;
+  };
 
   // ───────────── Conti ─────────────
   function accountSheet(a = null) {
@@ -94,16 +121,17 @@ export function createActions(api) {
         ${select('catExpense', 'Categoria', catOpts('expense'), 'cat_other', { cls: 'only-expense', change: 'tx-budget-hint' })}
         <label class="check only-expense" id="wb-row" hidden><input type="checkbox" name="wb" data-change="tx-wb-touch"><span>Conta nel budget settimanale</span></label>
         <div class="small only-expense" id="budget-hint" aria-live="polite"></div>
+        <div class="only-expense">${weekPicker('wb-weeks')}</div>
         ${select('catIncome', 'Categoria', catOpts('income'), 'cat_in_other', { cls: 'only-income' })}
         ${select('fund', 'Paga da un fondo (opzionale)', fundOpts(), '', { cls: 'only-expense', change: 'tx-budget-hint', hint: 'Spendere da un fondo scala il fondo, non il budget settimanale.' })}
         ${field('note', 'Nota', { attrs: 'maxlength="200"', cls: 'not-transfer' })}
         <div class="only-transfer">${field('note2', 'Nota')}</div>`,
-      onSubmit: async (v) => {
+      onSubmit: async (v, form) => {
         const cents = money(v.amount);
         if (v.kind === 'transfer') {
           await api.commit((s, c) => C.addTransfer(s, c, { fromAccountId: v.from, toAccountId: v.to, cents, date: v.date, note: v.note2, purpose: v.purpose || null, weeklyBudget: v.twb === 'on' && budgetOn() && v.from === st().settings.budget.accountId }));
         } else {
-          await api.commit((s, c) => C.addTransaction(s, c, { accountId: v.account, date: v.date, cents: v.kind === 'expense' ? -cents : cents, kind: v.kind, categoryId: v.kind === 'expense' ? v.catExpense : v.catIncome, fundId: v.kind === 'expense' && v.fund && v.fund !== st().settings.budget.fundId ? v.fund : null, weeklyBudget: v.kind === 'expense' && budgetOn() && !(v.fund && v.fund !== st().settings.budget.fundId) ? v.wb === 'on' : null, note: v.note }));
+          await api.commit((s, c) => C.addTransaction(s, c, { accountId: v.account, date: v.date, cents: v.kind === 'expense' ? -cents : cents, kind: v.kind, categoryId: v.kind === 'expense' ? v.catExpense : v.catIncome, fundId: v.kind === 'expense' && v.fund && v.fund !== st().settings.budget.fundId ? v.fund : null, weeklyBudget: v.kind === 'expense' && budgetOn() && !(v.fund && v.fund !== st().settings.budget.fundId) ? v.wb === 'on' : null, budgetParts: v.kind === 'expense' && budgetOn() && v.wb === 'on' && !(v.fund && v.fund !== st().settings.budget.fundId) ? readWeekParts(v, form, cents, v.date) : null, note: v.note }));
         }
         api.toast('Movimento registrato');
         if (v.kind === 'expense' && snap().freeByAccount[v.account] < 0) overboundSheet(v.account);
@@ -152,9 +180,9 @@ export function createActions(api) {
       body: html`${moneyField('amount', 'Importo', t.cents)}${field('date', 'Data', { type: 'date', value: t.date, attrs: `max="${app.today}" required` })}
         ${select('account', 'Conto', accOpts(), t.accountId, { change: 'tx-budget-hint' })}${t.kind !== 'adjustment' ? select('cat', 'Categoria', catOpts(t.kind), t.categoryId ?? '', { change: 'tx-budget-hint' }) : ''}
         ${t.kind === 'expense' ? select('fund', 'Fondo', fundOpts(), t.fundId && t.fundId !== st().settings.budget.fundId ? t.fundId : '', { change: 'tx-budget-hint' }) : ''}
-        ${t.kind === 'expense' ? html`<label class="check" id="wb-row" ${budgetOn() ? '' : raw('hidden')}><input type="checkbox" name="wb" data-change="tx-wb-touch" data-explicit="${t.weeklyBudget != null ? '1' : ''}" ${countsInWeeklyBudget(st(), t) ? raw('checked') : ''}><span>Conta nel budget settimanale</span></label><div class="small" id="budget-hint" aria-live="polite"></div>` : ''}${field('note', 'Nota', { value: t.note, attrs: 'maxlength="200"' })}
+        ${t.kind === 'expense' ? html`<label class="check" id="wb-row" ${budgetOn() ? '' : raw('hidden')}><input type="checkbox" name="wb" data-change="tx-wb-touch" data-explicit="${t.weeklyBudget != null ? '1' : ''}" ${countsInWeeklyBudget(st(), t) ? raw('checked') : ''}><span>Conta nel budget settimanale</span></label><div class="small" id="budget-hint" aria-live="polite"></div>${weekPicker('wb-weeks', { parts: t.budgetParts ?? null, defaultWeek: weekStartD(t.date, st().settings.weekStartsOn), visible: countsInWeeklyBudget(st(), t) })}` : ''}${field('note', 'Nota', { value: t.note, attrs: 'maxlength="200"' })}
         <div class="note">Ogni modifica resta nello storico con il valore prima e dopo.</div>`,
-      onSubmit: async (v) => {
+      onSubmit: async (v, form) => {
         const c = money(v.amount);
         const patch = { cents: t.kind === 'expense' ? -c : t.kind === 'income' ? c : (t.cents < 0 ? -c : c), date: v.date, accountId: v.account, note: v.note };
         if (t.kind !== 'adjustment') patch.categoryId = v.cat;
@@ -162,6 +190,7 @@ export function createActions(api) {
           const other = v.fund && v.fund !== st().settings.budget.fundId ? v.fund : null;   // il fondo budget si collega da solo con la spunta
           patch.fundId = other;
           if (budgetOn()) patch.weeklyBudget = other ? null : v.wb === 'on';
+          if (budgetOn() && !other && v.wb === 'on') patch.budgetParts = readWeekParts(v, form, c, v.date); else if (budgetOn()) patch.budgetParts = null;
         }
         await api.commit((s, cx) => C.updateTransaction(s, cx, id, patch));
         api.toast('Movimento aggiornato');
@@ -364,7 +393,7 @@ export function createActions(api) {
       body: html`${field('name', 'Descrizione', { value: p?.name ?? '', attrs: 'required maxlength="80"', hint: 'Es. Abbonamento Claude, Corso di tennis, PAC, Rinnovo assicurazione' })}
         ${p ? '' : html`<label class="field"><span>Tipo</span><select name="kind" data-change="planned-kind">${PKINDS.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select></label>`}
         ${moneyField('amount', 'Importo', p?.cents ?? null)}${field('due', 'Prossima scadenza', { type: 'date', value: p?.dueDate ?? app.today, attrs: 'required' })}
-        ${select('recurrence', 'Cadenza', RECUR, p?.recurrence ?? 'monthly')}
+        ${select('recurrence', 'Cadenza', RECUR, p?.recurrence ?? 'monthly', { change: 'planned-weeks' })}
         ${select('category', 'Categoria', catOptsE, p?.categoryId ?? 'cat_subs')}
         ${select('remind', 'Avviso (nel Calendario)', REMIND, String(p?.remindDays ?? 2))}
         <label class="check"><input type="checkbox" name="autoPay" ${p?.autoPay ? raw('checked') : ''}><span>Addebito automatico (devo solo verificarlo)</span></label>
@@ -375,14 +404,15 @@ export function createActions(api) {
           <label class="check"><input type="checkbox" name="autoExecute" ${p?.autoExecute ? raw('checked') : ''}><span>Esegui <b>automaticamente</b> alla scadenza (solo se c'è denaro libero sufficiente nella tasca di origine)</span></label>` : ''}
         ${p ? select('account', 'Conto da cui paghi', accs, p.accountId, { hint: 'Il conto dove i soldi devono trovarsi al momento del pagamento. Se è diverso da quello di accantonamento compare il bonifico da fare.' }) : ''}
         ${p ? '' : html`${select('account', 'Conto da cui paghi', accs, accs[0]?.[0])}
-          ${select('fundMode', 'Copertura', [['none', 'Nessun fondo (pesa sul libero)'], ...(budgetOn() ? [['budget', 'Dal budget settimanale (nessun fondo)']] : []), ['new', 'Crea un fondo dedicato'], ...(funds.length ? [['existing', 'Usa un fondo esistente']] : [])], 'none', { hint: '"Dal budget settimanale": la spesa pesa sulla settimana in cui la paghi, come una spesa normale, senza creare fondi né contare due volte nelle previsioni.' })}
+          ${select('fundMode', 'Copertura', [['none', 'Nessun fondo (pesa sul libero)'], ...(budgetOn() ? [['budget', 'Dal budget settimanale (nessun fondo)']] : []), ['new', 'Crea un fondo dedicato'], ...(funds.length ? [['existing', 'Usa un fondo esistente']] : [])], 'none', { change: 'planned-weeks', hint: '"Dal budget settimanale": la spesa pesa sul budget di una o più settimane che scegli tu, senza creare fondi né contare due volte nelle previsioni.' })}
+        ${p ? '' : html`<div id="pl-weeks-wrap" hidden>${weekPicker('pl-weeks', { defaultWeek: weekStartD(app.today, st().settings.weekStartsOn) })}</div>`}
           ${funds.length ? select('fund', 'Fondo esistente', funds, funds[0][0]) : ''}`}
-        ${p && budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment' ? html`<label class="check"><input type="checkbox" name="wbp" ${p.weeklyBudget ? raw('checked') : ''}><span>Dal budget settimanale: pesa sulla settimana in cui la paghi</span></label>` : ''}
+        ${p && budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment' ? html`<label class="check"><input type="checkbox" name="wbp" data-change="planned-weeks-edit" ${p.weeklyBudget ? raw('checked') : ''}><span>Dal budget settimanale: pesa sulle settimane che scegli</span></label><div id="pl-weeks-edit-wrap" ${p.weeklyBudget && p.recurrence === 'none' ? '' : raw('hidden')}>${p.recurrence === 'none' ? weekPicker('pl-weeks-edit', { parts: p.budgetParts ?? null, defaultWeek: weekStartD(p.dueDate, st().settings.weekStartsOn), visible: !!p.weeklyBudget }) : ''}</div>` : ''}
         ${p ? html`<button type="button" class="btn danger block" data-action="cancel-planned" data-id="${p.id}">Elimina scadenza</button>` : ''}`,
-      onSubmit: async (v) => {
+      onSubmit: async (v, form) => {
         const common = { name: v.name, cents: money(v.amount), dueDate: v.due, priority: Number(v.priority), categoryId: v.category, autoPay: v.autoPay === 'on', remindDays: Number(v.remind), recurrence: v.recurrence, fundingAccountId: v.funding || null, leadDays: Number(v.lead), toAccountId: v.toAccount || null, autoExecute: v.autoExecute === 'on' };
-        if (p) await api.commit((s, c) => C.updatePlanned(s, c, p.id, { ...common, accountId: v.account, ...(v.wbp !== undefined || (budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment') ? { weeklyBudget: v.wbp === 'on' } : {}) }));
-        else await api.commit((s, c) => C.addPlanned(s, c, { ...common, kind: v.kind, accountId: v.account, fundMode: v.fundMode === 'budget' ? 'none' : v.fundMode, fundId: v.fund || null, weeklyBudget: v.fundMode === 'budget' }));
+        if (p) await api.commit((s, c) => C.updatePlanned(s, c, p.id, { ...common, accountId: v.account, ...(v.wbp !== undefined || (budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment') ? { weeklyBudget: v.wbp === 'on' } : {}), ...(v.wbp === 'on' && p.recurrence === 'none' ? { budgetParts: readWeekParts(v, form, common.cents, v.due) } : {}) }));
+        else await api.commit((s, c) => C.addPlanned(s, c, { ...common, kind: v.kind, accountId: v.account, fundMode: v.fundMode === 'budget' ? 'none' : v.fundMode, fundId: v.fund || null, weeklyBudget: v.fundMode === 'budget', budgetParts: v.fundMode === 'budget' && v.recurrence === 'none' ? readWeekParts(v, form, common.cents, v.due) : null }));
       },
     });
   }
@@ -410,10 +440,9 @@ export function createActions(api) {
     api.openSheet({
       title: 'Budget settimanale', submit: 'Salva',
       body: html`${moneyField('weekly', 'Importo a settimana', b.weeklyCents || null, { required: false })}${field('start', 'Inizio calcolo', { type: 'date', value: b.startDate, attrs: 'required' })}
-        <label class="check"><input type="checkbox" name="carry" ${b.carryOver ? raw('checked') : ''}><span>Riporta gli avanzi alla settimana successiva</span></label>
-        <label class="check"><input type="checkbox" name="deficit" ${b.carryDeficit ? raw('checked') : ''}><span>Riporta anche i disavanzi (sforamenti)</span></label>`,
+        <div class="note">Ogni settimana è <b>indipendente</b>: l'avanzo non si riporta (torna libero) e uno sforo non pesa sulla settimana dopo. Il budget di una singola settimana lo riduci da "Rilascia", scegliendo la settimana.</div>`,
       onSubmit: async (v) => {
-        await api.commit((s, c) => C.updateBudget(s, c, { weeklyCents: v.weekly ? money(v.weekly, 'Importo', { zero: true }) : 0, startDate: v.start, carryOver: v.carry === 'on', carryDeficit: v.deficit === 'on' }));
+        await api.commit((s, c) => C.updateBudget(s, c, { weeklyCents: v.weekly ? money(v.weekly, 'Importo', { zero: true }) : 0, startDate: v.start }));
       },
     });
   }
@@ -719,8 +748,10 @@ export function createActions(api) {
       const by = snap().funds[f.id].byAccount;
       const opts = Object.entries(by).filter(([, c]) => c > 0).map(([id, c]) => [id, `${st().accounts.find((a) => a.id === id)?.name} · riservati ${formatEuro(c)}`]);
       if (!opts.length) { api.toast('Il fondo non ha riserve da rilasciare', true); return; }
-      api.openSheet({ title: `Rilascia da ${f.name}`, submit: 'Rilascia', body: html`${select('account', 'Su quale conto', opts, opts[0][0])}${moneyField('amount', 'Importo da liberare')}`,
-        onSubmit: async (v) => { await api.commit((s, cx) => C.releaseFromFund(s, cx, f.id, money(v.amount), '', v.account)); api.toast('Importo rilasciato'); } });
+      const isBudget = f.id === st().settings.budget.fundId;
+      api.openSheet({ title: `Rilascia da ${f.name}`, submit: 'Rilascia', body: html`${select('account', 'Su quale conto', opts, opts[0][0])}${moneyField('amount', 'Importo da liberare')}
+        ${isBudget ? html`${select('bweek', 'Da quale settimana', weekChoices(8).map((w) => [w.weekStart, `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · budget ${formatEuro(w.base)}`]), weekChoices(1)[0]?.weekStart, { hint: 'Il budget di QUELLA settimana scende della stessa cifra (le altre non cambiano) e il denaro torna libero sul conto.' })}` : ''}`,
+        onSubmit: async (v) => { await api.commit((s, cx) => C.releaseFromFund(s, cx, f.id, money(v.amount), '', v.account, isBudget ? { budgetWeek: v.bweek } : {})); api.toast('Importo rilasciato'); } });
     },
     'set-balance': (el) => balancesSheet(el.dataset.id),
     'update-balances': () => balancesSheet(),
@@ -850,7 +881,7 @@ export function createActions(api) {
       if (!others.length) { api.toast('Serve un altro conto da cui riservare', true); return; }
       api.openSheet({
         title: 'Riserva settimane in anticipo', submit: 'Riserva',
-        body: html`<div class="note">Riserva <b>ora</b>, una volta sola, ${formatEuro(b.weeklyCents)} per ciascuna delle settimane che scegli, dal <b>denaro libero del conto</b> che indichi. Il denaro resta dov'è (nessun bonifico). L'app <b>non ne riserva altre da sola</b>: quando una settimana scatta, usa quel denaro e ti propone il bonifico verso il conto spese. Se i soldi liberi non bastano, riserva solo quelli.</div>
+        body: html`<div class="note">Riserva <b>ora</b>, una volta sola, il budget di altre settimane <b>in ordine</b>, ciascuna col suo importo (${weekChoices(8).filter((w) => !w.current).slice(0, 4).map((w) => `${formatDate(w.weekStart)}: ${formatEuro(w.need)}`).join(' · ')}…), dal <b>denaro libero del conto</b> che indichi. Il denaro resta dov'è (nessun bonifico). L'app <b>non ne riserva altre da sola</b>: quando una settimana scatta, usa quel denaro e ti propone il bonifico verso il conto spese. Se i soldi liberi non bastano, riserva solo quelli.</div>
           ${select('weeks', 'Quante settimane', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['6', '6'], ['8', '8']], '3')}
           ${select('src', 'Dal conto', others, b.sourceAccountId ?? others[0][0])}`,
         onSubmit: async (v) => {
@@ -971,6 +1002,26 @@ export function createActions(api) {
       const ok = budgetOn() && f.elements.from?.value === b.accountId;
       row.hidden = !ok; if (hint) hint.hidden = !ok; if (!ok && f.elements.twb) f.elements.twb.checked = false;
     },
+    'planned-weeks': (el) => {
+      const f = el.form; if (!f) return;
+      const wrap = f.querySelector('#pl-weeks-wrap'); if (!wrap) return;
+      const on = f.elements.fundMode?.value === 'budget' && f.elements.recurrence?.value === 'none';
+      wrap.hidden = !on; const box = f.querySelector('#pl-weeks'); if (box) box.hidden = !on;
+      if (on) changes['tx-split-toggle']({ form: f });
+    },
+    'planned-weeks-edit': (el) => {
+      const f = el.form; if (!f) return;
+      const wrap = f.querySelector('#pl-weeks-edit-wrap'), box = f.querySelector('#pl-weeks-edit'); if (!wrap) return;
+      wrap.hidden = !el.checked; if (box) box.hidden = !el.checked;
+    },
+    'tx-split-toggle': (el) => {
+      const f = el.form; if (!f) return;
+      const sp = f.querySelector('.split'), on = f.elements.bsplit?.checked;
+      if (sp) sp.hidden = !on;
+      const sel = f.elements.bweek; if (sel) sel.closest('label').hidden = !!on;
+      const sum = f.querySelector('#split-sum');
+      if (sum && on) { const total = [...f.querySelectorAll('input[data-week]')].reduce((t, i) => t + (parseEuro(i.value) ?? 0), 0); const amt_ = parseEuro(f.elements.amount?.value ?? '') ?? parseEuro(f.elements.planAmountHint?.value ?? '') ?? null; sum.textContent = `Ripartito ${formatEuro(total)}${amt_ ? ` su ${formatEuro(amt_)}` : ''}`; }
+    },
     'tx-wb-touch': (el) => { if (el.form) el.form.dataset.wbTouched = '1'; changes['tx-budget-hint']({ form: el.form }); },
     'tx-budget-hint': (el) => {
       const f = el.form; if (!f) return;
@@ -981,16 +1032,19 @@ export function createActions(api) {
       const set = (txt, cls) => { box.textContent = txt; box.className = `small ${f.dataset.kind !== undefined ? 'only-expense ' : ''}${cls}`; };
       if (!isExpense || !budgetOn()) { row.hidden = true; set('', ''); return; }
       row.hidden = false;
+      const wkBox = f.querySelector('#wb-weeks, #pl-weeks-edit');
+      if (wkBox) wkBox.hidden = !wb.checked;
       const acc = f.elements.account?.value, cat = (f.elements.catExpense ?? f.elements.cat)?.value;
       const fund = f.elements.fund?.value;
       const otherFund = !!fund && fund !== b.fundId;
       const name = (id) => S.accounts.find((a) => a.id === id)?.name ?? '';
-      if (otherFund) { wb.disabled = true; wb.checked = false; set('Pagata da un altro fondo: non tocca il budget settimanale.', 'muted'); return; }
+      if (otherFund) { wb.disabled = true; wb.checked = false; if (wkBox) wkBox.hidden = true; set('Pagata da un altro fondo: non tocca il budget settimanale.', 'muted'); return; }
       wb.disabled = false;
       if (!f.dataset.wbTouched && !wb.dataset.explicit) wb.checked = S.categories.find((c) => c.id === cat)?.inBudget !== false && acc === b.accountId;
+      if (wkBox) wkBox.hidden = !wb.checked;
       if (!wb.checked) { set('Non conta nel budget settimanale.', 'muted'); return; }
       const rem = budgetStatus(S, app.today).remainingCents;
-      if (acc === b.accountId) set(`Consuma la settimana corrente (prima di questa spesa restano ${formatEuro(rem)}).`, 'pos');
+      if (acc === b.accountId) set(`Consuma il budget della settimana scelta qui sotto (la corrente: prima di questa spesa restano ${formatEuro(rem)}).`, 'pos');
       else set(`Conta nel budget anche se esce da ${name(acc)}: la riserva su ${name(b.accountId)} si riduce di pari importo e quel denaro resta libero lì.`, 'warn-t');
     },
     'situation-date': (el) => { if (el.value) { app.ui.situationUntil = el.value; api.render(); } },

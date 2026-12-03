@@ -81,15 +81,16 @@ export function pendingCard(app, snap) {
   </section>`;
 }
 
-/** Riga "finanziamento" del budget: quanto è riservato davvero rispetto a quanto serve questa settimana. */
-/** Vista a calendario delle settimane finanziate (corrente + prossime). */
+/** Vista a calendario: per ogni settimana budget, già assegnato, disponibile e se è finanziata. */
 function weeksCalendar(st, today, n = 6) {
   const cov = budgetWeeksCoverage(st, today, n);
   if (!cov.length) return '';
   const lbl = (w) => `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}`;
   const future = cov.filter((w) => !w.current && w.funded).length;
-  return html`<div class="weeks mt12"><div class="small muted">Settimane finanziate · ${future} ${future === 1 ? 'in anticipo oltre la corrente' : 'in anticipo oltre la corrente'}</div>
-    <ul class="list wk">${cov.map((w) => html`<li class="item"><div class="grow"><div class="t">${lbl(w)}${w.current ? ' · corrente' : ''}</div></div><div class="r">${w.funded ? pill('finanziata', 'pos') : pill('non finanziata', 'warn')}</div></li>`)}</ul></div>`;
+  return html`<div class="weeks mt12"><div class="small muted">Settimane · ${future} ${future === 1 ? 'in anticipo già finanziata' : 'in anticipo già finanziate'} oltre la corrente</div>
+    <ul class="list wk">${cov.map((w) => html`<li class="item block-item"><div class="row"><div class="grow"><div class="t">${lbl(w)}${w.current ? ' · corrente' : ''}</div>
+      <div class="s small muted">Budget ${formatEuro(w.base)}${w.reduction ? ` (ridotto di ${formatEuro(w.reduction)})` : ''}${w.paid ? ` · speso ${formatEuro(w.paid)}` : ''}${w.planned ? ` · programmato ${formatEuro(w.planned)}` : ''}</div></div>
+      <div class="r"><div class="num">${amt(w.remaining, { tone: true })}</div><div>${w.funded ? pill('finanziata', 'pos') : pill('non finanziata', 'warn')}</div></div></div></li>`)}</ul></div>`;
 }
 /** Riga "finanziamento" del budget: la SETTIMANA CORRENTE è coperta? (le settimane in anticipo sono una scelta tua, non un obbligo) */
 function budgetFundLine(st, snap, bs, today) {
@@ -193,10 +194,10 @@ export function viewOverview(app) {
       <h2>Budget della settimana</h2>
       ${bs.baseCents <= 0 ? html`${empty('Budget non impostato', 'Imposta un importo settimanale in Impostazioni → Budget e accantonamenti.')}<button class="btn block" data-nav="settings/budget">Imposta budget</button>` : !bs.started ? html`<div class="muted">Il budget partirà il ${formatDate(st.settings.budget.startDate)}.</div>` : html`
         <div class="row between"><div><div class="small muted">Residuo (${formatDate(bs.weekStart)} – ${formatDate(bs.weekEnd)})</div><div class="num" data-big>${amt(bs.remainingCents, { tone: true })}</div></div>
-        <div class="r small muted">Speso ${amt(bs.spentCents)}<br>su ${amt(bs.baseCents + bs.carryCents)}${bs.givenUpCents ? html`<br>Rinunciati ${amt(bs.givenUpCents)}` : ''}</div></div>
-        <div class="bar-wrap">${bar(pctOf(bs.spentCents, bs.baseCents + bs.carryCents), bs.remainingCents < 0 ? 'neg' : bs.remainingCents < (bs.baseCents + bs.carryCents) * 0.2 ? 'warn' : 'pos')}</div>
+        <div class="r small muted">Speso ${amt(bs.spentCents)}${bs.plannedCents ? html`<br>Programmato ${amt(bs.plannedCents)}` : ''}<br>su ${amt(bs.baseCents - bs.givenUpCents)}${bs.givenUpCents ? html`<br>(ridotto di ${amt(bs.givenUpCents)})` : ''}</div></div>
+        <div class="bar-wrap">${bar(pctOf(bs.spentCents + bs.plannedCents, Math.max(1, bs.baseCents - bs.givenUpCents)), bs.remainingCents < 0 ? 'neg' : bs.remainingCents < (bs.baseCents - bs.givenUpCents) * 0.2 ? 'warn' : 'pos')}</div>
         ${budgetFundLine(st, snap, bs, today)}
-        ${bs.carryCents !== 0 ? html`<div class="small muted">${bs.carryCents > 0 ? 'Avanzo riportato' : 'Disavanzo riportato'}: ${amt(bs.carryCents, { plus: true })}</div>` : ''}`}
+        `}
     </section>
 
     <section class="card">
@@ -463,7 +464,7 @@ function settingsBudget(app, back) {
   return html`<div class="screen no-tabs">${back}${topbar('Budget e accantonamenti')}
     <section class="card"><h2>Budget settimanale <button class="link-btn small" data-action="edit-budget">Modifica</button></h2>
       <div class="kv"><span class="k">Importo</span><span class="num">${amt(b.weeklyCents)}</span><span class="k">Dal</span><span>${formatDate(b.startDate, { year: true })}</span>
-      <span class="k">Riporto avanzi</span><span>${b.carryOver ? 'Sì' : 'No'}</span><span class="k">Riporto disavanzi</span><span>${b.carryOver && b.carryDeficit ? 'Sì' : 'No'}</span></div>
+      <span class="k">Settimane</span><span>indipendenti (nessun riporto)</span></div>
       <div class="note">Contano le uscite effettive in categorie "nel budget" (non le scadenze programmate come corso o abbonamenti, che sono impegni a parte).</div></section>
     <section class="card"><h2>Riserve automatiche ${st.settings.autoFunding ? pill('attive', 'warn') : pill('spente', 'pos')}</h2>
       <p class="small mt0">Con le riserve automatiche <b>spente</b> (impostazione di partenza) l'app non sposta mai da sola denaro libero su un fondo: il budget e le scadenze si finanziano solo quando premi "Finanzia". Accese, all'apertura riserva da sola il budget della settimana e le scadenze in arrivo.</p>

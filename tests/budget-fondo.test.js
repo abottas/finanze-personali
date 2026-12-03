@@ -56,24 +56,16 @@ test('spendere dal budget scala il fondo e il saldo; il libero NON cambia', asyn
   assert.equal(snapshot(s).freeByAccount[rev], freeBefore);
   assert.equal(budgetStatus(s, W1).remainingCents, 16000);                           // coerente con il residuo del budget
 });
-test('AVANZO: resta nel fondo e si riporta (livello = settimanale + avanzo)', async () => {
+test('SETTIMANE INDIPENDENTI: l\'avanzo non si riporta, torna libero al lunedì e la settimana nuova vale 220', async () => {
   let { s, rev, fund: f } = await setup();
   s = (await run(s, W1)).state; s = await spend(s, rev, 6000, W1);                   // avanzano 160
-  const out = await run(s, W2); s = out.state;
-  assert.equal(out.result.level, 22000 + 16000); assert.equal(out.result.funded, 22000);  // si aggiungono solo i 220 della nuova settimana
-  assert.equal(fund(s, f), 38000);
-});
-test('AVANZO non riportato (impostazione): il fondo torna a 220 e l\'eccedenza torna libera', async () => {
-  let { s, rev, fund: f } = await setup();
-  ({ state: s } = await C.updateBudget(s, ctx(), { carryOver: false }));
-  s = (await run(s, W1)).state; s = await spend(s, rev, 6000, W1);
   const free = snapshot(s).freeByAccount[rev];
   const out = await run(s, W2); s = out.state;
-  // l'avanzo di 160 NON si somma: torna libero e la settimana nuova vale 220 in tutto (riservati di nuovo dal libero)
-  assert.equal(out.result.level, 22000); assert.equal(out.result.released, 16000); assert.equal(out.result.funded, 22000); assert.equal(fund(s, f), 22000);
-  assert.equal(snapshot(s).freeByAccount[rev], free - 6000);
+  assert.equal(out.result.level, 22000); assert.equal(out.result.released, 16000); assert.equal(out.result.funded, 22000);
+  assert.equal(fund(s, f), 22000); assert.equal(snapshot(s).freeByAccount[rev], free - 6000);   // l'avanzo è tornato libero, la settimana nuova è di nuovo 220
+  assert.equal(budgetStatus(s, W2).carryCents, 0);
 });
-test('SFORO: il fondo si esaurisce, il resto esce dal libero; la settimana dopo si finanzia meno', async () => {
+test('SFORO: il fondo si esaurisce, il resto esce dal libero; la settimana dopo NON ne risente', async () => {
   let { s, rev, fund: f } = await setup();
   s = (await run(s, W1)).state;                                                      // libero 280
   s = await spend(s, rev, 30000, W1);                                                // spendo 300 contro 220 di budget
@@ -83,17 +75,8 @@ test('SFORO: il fondo si esaurisce, il resto esce dal libero; la settimana dopo 
   assert.ok(s.audit.some((e) => /Sforo del budget/.test(e.note)));
   assert.equal(budgetStatus(s, W1).remainingCents, -8000);
   const out = await run(s, W2); s = out.state;
-  assert.equal(out.result.level, 22000 - 8000);                                      // 220 − 80 di sforo = 140
-  assert.equal(fund(s, f), 14000);
-});
-test('SFORO non riportato (impostazione): si ricomincia da 220', async () => {
-  let { s, rev, fund: f } = await setup();
-  ({ state: s } = await C.updateBudget(s, ctx(), { carryDeficit: false }));
-  s = (await run(s, W1)).state; s = await spend(s, rev, 30000, W1);
-  const out = await run(s, W2); s = out.state;
-  // lo sforo non si recupera: il livello dovuto è 220, ma il denaro è REALE: dopo lo sforo il libero è 200, quindi si finanziano 200
-  assert.equal(out.result.level, 22000); assert.equal(out.result.funded, 20000); assert.equal(out.result.shortfall, 2000);
-  assert.equal(fund(s, f), 20000);
+  assert.equal(out.result.level, 22000);                                             // lo sforo non pesa sulla settimana dopo
+  assert.equal(out.result.funded, 20000); assert.equal(out.result.shortfall, 2000);  // il denaro è REALE: dopo lo sforo il libero è 200
 });
 test('MAI oltre il libero: con 100 € liberi si finanzia 100 e si segnala quanto manca; col denaro arrivato si completa', async () => {
   let { s, rev, fund: f } = await setup({ cash: 10000 });
@@ -226,14 +209,14 @@ test('il lunedì la settimana corrente si copre con quella già riservata altrov
   assert.equal(again.result.funded, 0); assert.equal(again.result.shortfall, 0);   // nessun "buco" da riempire
   assert.deepEqual(validateState(again.state), []); assert.equal((await runIntegrityChecks(again.state)).ok, true);
 });
-test('con il riporto attivo il livello è 220 + avanzo; i 0,39 € non vengono più presi da nessun altro conto', async () => {
+test('senza riporto il livello è sempre 220 (non 220 + avanzo) e nessun prelievo da altri conti', async () => {
   let { s, rev, buddy, f } = await withBuddy(22000);
   s = (await run(s, W1, { force: true })).state;
   s = (await C.fundAdvanceWeeks(s, ctx(), { weeks: 3, accountId: buddy })).state;
-  s = await spend(s, rev, 20590, W1);                                              // avanzo 14,10 (riporto attivo)
+  s = await spend(s, rev, 20590, W1);                                              // avanzo 14,10
   const freeBuddy = snapshot(s).freeByAccount[buddy];
   const out = await run(s, W2, { force: true });
-  assert.equal(out.result.level, 23410);                                           // 220 + 14,10
+  assert.equal(out.result.level, 22000);                                           // 220, non 234,10
   assert.equal(snapshot(out.state).freeByAccount[buddy], freeBuddy);               // nessun prelievo da Buddy
 });
 test('anticipo: validazioni (conto diverso dal conto spese, settimane 1–12, budget finanziato)', async () => {
@@ -256,32 +239,32 @@ test('anticipo: la previsione non conta due volte le settimane già riservate', 
 
 // ───── Spostare il fondo su un altro conto ─────
 test('sposta il budget: un bonifico per ciascun conto (non uno da 880), solo le parti spuntate; il conto spese del budget segue il fondo', async () => {
-  let { s, rev, isy, fund: f } = await setup({ cash: 10000 });
+  let { s, rev, isy, fund: f } = await setup({ cash: 22000 });
   const bud = await C.addAccount(s, ctx(), { name: 'Buddy', openingCents: 100000, openingDate: '2026-01-01' }); s = bud.state; const buddy = bud.result;
   s = (await run(s, W1, { force: true })).state;
   s = (await C.fundAdvanceWeeks(s, ctx(), { weeks: 3, accountId: buddy })).state;
-  assert.equal(byAcc(s, f, rev), 10000); assert.equal(byAcc(s, f, buddy), 66000);
+  assert.equal(byAcc(s, f, rev), 22000); assert.equal(byAcc(s, f, buddy), 66000);
   // sposto verso Isybank SOLO la parte che sta su Buddy
   const out = await C.relocateFund(s, ctx(), f, isy, { onlyFrom: [buddy] }); s = out.state;
   assert.deepEqual(s.transfers.map((t) => [t.fromAccountId, t.toAccountId, t.cents]), [[buddy, isy, 66000]]);
-  assert.equal(byAcc(s, f, isy), 66000); assert.equal(byAcc(s, f, rev), 10000);        // la parte su Revolut non è stata toccata
+  assert.equal(byAcc(s, f, isy), 66000); assert.equal(byAcc(s, f, rev), 22000);        // la parte su Revolut non è stata toccata
   assert.equal(s.settings.budget.accountId, isy);                                       // il conto spese del budget ha seguito il fondo
-  assert.deepEqual(pendingTransfers(s, snapshot(s)).map((p) => [p.fromAccountId, p.cents]), [[rev, 10000]]);   // il resto resta "bonifico da fare"
+  assert.deepEqual(pendingTransfers(s, snapshot(s)).map((p) => [p.fromAccountId, p.cents]), [[rev, 22000]]);   // il resto resta "bonifico da fare"
   assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
 });
-test('conto spese del budget: si cambia senza bonifici; "Finanzia" usa solo il libero del NUOVO conto spese e mai quello degli altri', async () => {
+test('conto spese del budget: si cambia senza bonifici; "Finanzia" non prende mai denaro libero da altri conti', async () => {
   let { s, rev, isy, fund: f } = await setup({ cash: 5000 });                 // conto spese = Revolut (50 €), Isybank 1.000 €
   const bb = await C.addAccount(s, ctx(), { name: 'BBVA', openingCents: 500000, openingDate: '2026-01-01' }); s = bb.state; const bbva = bb.result;
   s = (await C.setBudgetAccount(s, ctx(), { accountId: bbva })).state;       // per errore finisce su BBVA
   s = (await run(s, W1, { force: true })).state;
   assert.equal(byAcc(s, f, bbva), 22000);                                      // la settimana corrente la prende da BBVA
-  s = (await C.releaseFromFund(s, ctx(), f, 22000, '', bbva)).state;
   s = (await C.setBudgetAccount(s, ctx(), { accountId: rev })).state;
   assert.equal(s.transfers.length, 0); assert.equal(s.settings.budget.accountId, rev);
   assert.equal(s.funds.find((x) => x.id === f).accountId, rev);
   const freeBefore = [snapshot(s).freeByAccount[bbva], snapshot(s).freeByAccount[isy]];
   const out = await run(s, W1, { force: true }); s = out.state;
-  assert.equal(byAcc(s, f, rev), 5000); assert.equal(out.result.shortfall, 17000);   // tutto il libero di Revolut, il resto lo dichiara
+  assert.equal(out.result.funded, 0); assert.equal(out.result.shortfall, 0);   // i 220 su BBVA coprono la settimana: serve solo il bonifico verso il nuovo conto spese
+  assert.deepEqual(pendingTransfers(s, snapshot(s), W1).map((p) => [p.fromAccountId, p.cents]), [[bbva, 22000]]);
   assert.deepEqual([snapshot(s).freeByAccount[bbva], snapshot(s).freeByAccount[isy]], freeBefore);   // BBVA e Isybank intatti
   assert.deepEqual(validateState(s), []);
 });

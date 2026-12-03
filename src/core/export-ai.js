@@ -97,7 +97,7 @@ export function buildAiExport(state, { today, nowIso, appVersion = null }) {
       id: p.id, name: p.name, kind: p.kind, status: p.status, isRecurring: p.recurrence !== 'none', recurrence: p.recurrence,
       amountCents: p.cents, nextDueDate: p.dueDate, anchorDay: p.anchorDay, leadDays: p.leadDays ?? 0, priority: p.priority,
       categoryId: p.categoryId ?? null, paymentAccountId: p.accountId, fundingAccountId: p.fundingAccountId ?? null, toInvestmentAccountId: p.toAccountId ?? null,
-      fromWeeklyBudget: p.weeklyBudget === true, autoDebit: !!p.autoPay, autoExecute: !!p.autoExecute, confirmationNeeded: p.confirm ?? null, origin: p.origin ?? null,
+      fromWeeklyBudget: p.weeklyBudget === true, budgetWeekParts: p.budgetParts ?? null, autoDebit: !!p.autoPay, autoExecute: !!p.autoExecute, confirmationNeeded: p.confirm ?? null, origin: p.origin ?? null,
       coverage: open ? { fundId: f ? f.id : null, fundAvailableCents: f ? avail : null, reservedOnPaymentAccountCents: f ? atPay : null, fundedCents: f ? funded : 0, stillToFundCents: p.cents - (f ? funded : 0), state: state_ } : null,
     };
   }).sort((a, b) => (a.nextDueDate < b.nextDueDate ? -1 : a.nextDueDate > b.nextDueDate ? 1 : a.id < b.id ? -1 : 1));
@@ -105,11 +105,11 @@ export function buildAiExport(state, { today, nowIso, appVersion = null }) {
   const bs = budgetStatus(state, today);
   const b = state.settings.budget;
   const budget = {
-    weeklyCents: b.weeklyCents, startDate: b.startDate, carryOverSurplus: !!b.carryOver, carryOverDeficit: !!b.carryDeficit,
-    fundedAsFund: !!b.fundId, fundId: b.fundId ?? null, spendingAccountId: b.accountId ?? null, advanceSourceAccountId: b.sourceAccountId ?? null, weeksCoverage: budgetWeeksCoverage(state, today, 8).map((w) => ({ weekStart: w.weekStart, weekEnd: w.weekEnd, isCurrent: !!w.current, funded: w.funded })), lastFundedWeek: b.lastFundedWeek ?? null,
+    weeklyCents: b.weeklyCents, startDate: b.startDate, carryOver: 'none (le settimane sono indipendenti)',
+    fundedAsFund: !!b.fundId, fundId: b.fundId ?? null, spendingAccountId: b.accountId ?? null, advanceSourceAccountId: b.sourceAccountId ?? null, weeksCoverage: budgetWeeksCoverage(state, today, 8).map((w) => ({ weekStart: w.weekStart, weekEnd: w.weekEnd, isCurrent: !!w.current, baseCents: w.base, reductionCents: w.reduction, paidCents: w.paid, plannedCents: w.planned, neededReservedCents: w.need, remainingCents: w.remaining, funded: w.funded })), lastFundedWeek: b.lastFundedWeek ?? null,
     fundReservedByAccount: b.fundId ? Object.entries(snap.funds[b.fundId].byAccount).filter(([, c]) => c !== 0).map(([accountId, cents]) => ({ accountId, cents })) : [],
-    currentWeek: { started: bs.started, weekStart: bs.weekStart, weekEnd: bs.weekEnd, baseCents: bs.baseCents, carryCents: bs.carryCents, spentCents: bs.spentCents, givenUpCents: bs.givenUpCents, remainingCents: bs.remainingCents },
-    weeks: bs.weeks.map((w) => ({ weekStart: w.weekStart, baseCents: w.base, carryCents: w.carry, spentCents: w.spent, givenUpCents: w.givenUp ?? 0, remainingCents: w.remaining })),
+    currentWeek: { started: bs.started, weekStart: bs.weekStart, weekEnd: bs.weekEnd, baseCents: bs.baseCents, spentCents: bs.spentCents, reductionCents: bs.givenUpCents, plannedCents: bs.plannedCents, neededReservedCents: bs.needCents, remainingCents: bs.remainingCents },
+    weeks: bs.weeks.map((w) => ({ weekStart: w.weekStart, baseCents: w.base, spentCents: w.spent, reductionCents: w.givenUp ?? 0, plannedCents: w.planned ?? 0, remainingCents: w.remaining })),
   };
   const expenses = {
     incurredExpenses: 'Spese già sostenute: vedi movements.transactions con kind = "expense" (e "investment" per i versamenti), status = "posted". Una sola lista, nessuna copia qui.',
@@ -139,9 +139,9 @@ export function buildAiExport(state, { today, nowIso, appVersion = null }) {
   // ───────── Movimenti effettivi (registri, ciascuno una sola volta) ─────────
   const movements = {
     note: 'Registri effettivi: ogni movimento compare una sola volta. I trasferimenti non sono entrate né uscite; le allocazioni sono vincoli virtuali (non muovono denaro in banca).',
-    transactions: state.transactions.map((t) => ({ id: t.id, date: t.date, accountId: t.accountId, kind: t.kind, amountCents: t.cents, categoryId: t.categoryId ?? null, categoryName: catById[t.categoryId]?.name ?? null, fundId: t.fundId ?? null, plannedId: t.plannedId ?? null, receivableId: t.receivableId ?? null, note: t.note || null, status: t.status, voidReason: t.voidReason ?? null, weeklyBudgetFlag: t.weeklyBudget ?? null, countsInWeeklyBudget: countsInWeeklyBudget(state, t), budgetReserveReleasedCents: t.budgetReleaseCents ?? null, refillFundId: t.refillFundId ?? null, refillCents: t.refillCents ?? null })),
+    transactions: state.transactions.map((t) => ({ id: t.id, date: t.date, accountId: t.accountId, kind: t.kind, amountCents: t.cents, categoryId: t.categoryId ?? null, categoryName: catById[t.categoryId]?.name ?? null, fundId: t.fundId ?? null, plannedId: t.plannedId ?? null, receivableId: t.receivableId ?? null, note: t.note || null, status: t.status, voidReason: t.voidReason ?? null, weeklyBudgetFlag: t.weeklyBudget ?? null, budgetWeekParts: t.budgetParts ?? null, countsInWeeklyBudget: countsInWeeklyBudget(state, t), budgetReserveReleasedCents: t.budgetReleaseCents ?? null, refillFundId: t.refillFundId ?? null, refillCents: t.refillCents ?? null })),
     transfers: state.transfers.map((t) => ({ id: t.id, date: t.date, fromAccountId: t.fromAccountId, toAccountId: t.toAccountId, amountCents: t.cents, purpose: t.purpose ?? null, fundId: t.fundId ?? null, plannedId: t.plannedId ?? null, note: t.note || null, status: t.status, voidReason: t.voidReason ?? null, takenFromWeeklyBudget: t.weeklyBudget === true, budgetReserveReleasedCents: t.budgetReleaseCents ?? null })),
-    allocations: state.allocations.map((a) => ({ id: a.id, date: a.date, fundId: a.fundId, accountId: a.accountId, amountCents: a.cents, kind: a.kind, moveId: a.moveId ?? null, receivableId: a.receivableId ?? null, manualRelease: !!a.manual, note: a.note || null })),
+    allocations: state.allocations.map((a) => ({ id: a.id, date: a.date, fundId: a.fundId, accountId: a.accountId, amountCents: a.cents, kind: a.kind, moveId: a.moveId ?? null, receivableId: a.receivableId ?? null, manualRelease: !!a.manual, budgetWeek: a.budgetWeek ?? null, note: a.note || null })),
     bankReconciliations: state.reconciliations.map((r) => pick(r, ['id', 'accountId', 'date', 'bankCents', 'resolvedTxId'])),
   };
 

@@ -73,14 +73,14 @@
     "openingDate": "2026-11-01",
     "lastBalanceAdjustmentDate": null,
     "lastBankReconciliation": null,
-    "reservedCents": 52500,
-    "freeCents": 0,
+    "reservedCents": 14000,
+    "freeCents": 38500,
     "reservations": [
      {
       "fundId": "id0013",
       "fundName": "Budget settimanale",
       "fundKind": "budget",
-      "cents": 52500
+      "cents": 14000
      }
     ]
    },
@@ -168,26 +168,19 @@
    "liquidCents": 640000,
    "investedCents": 40000,
    "totalWealthCents": 680000,
-   "reservedCents": 102500,
-   "freeCents": 537500,
+   "reservedCents": 64000,
+   "freeCents": 576000,
    "reservedByFundKindCents": {
     "goal": 0,
     "tax": 0,
     "planned": 10000,
     "reserve": 0,
-    "budget": 92500
+    "budget": 54000
    },
    "partial": false,
    "accountsWithUnknownBalance": []
   },
   "pendingBankTransfers": [
-   {
-    "fundId": "id0013",
-    "fromAccountId": "id0001",
-    "toAccountId": "id0002",
-    "cents": 1500,
-    "meaning": "riserva virtuale su un conto diverso da quello di riferimento del fondo: bonifico reale non ancora confermato"
-   },
    {
     "fundId": "id0081",
     "fromAccountId": "id0005",
@@ -549,6 +542,7 @@
     "fundingAccountId": null,
     "toInvestmentAccountId": "id0004",
     "fromWeeklyBudget": false,
+    "budgetWeekParts": null,
     "autoDebit": false,
     "autoExecute": true,
     "confirmationNeeded": null,
@@ -579,6 +573,7 @@
     "fundingAccountId": null,
     "toInvestmentAccountId": null,
     "fromWeeklyBudget": false,
+    "budgetWeekParts": null,
     "autoDebit": false,
     "autoExecute": false,
     "confirmationNeeded": "date",
@@ -609,6 +604,7 @@
     "fundingAccountId": null,
     "toInvestmentAccountId": null,
     "fromWeeklyBudget": false,
+    "budgetWeekParts": null,
     "autoDebit": false,
     "autoExecute": false,
     "confirmationNeeded": "active",
@@ -626,8 +622,7 @@
   "budget": {
    "weeklyCents": 20000,
    "startDate": "2026-11-01",
-   "carryOverSurplus": true,
-   "carryOverDeficit": true,
+   "carryOver": "none (le settimane sono indipendenti)",
    "fundedAsFund": true,
    "fundId": "id0013",
    "spendingAccountId": "id0002",
@@ -637,48 +632,96 @@
      "weekStart": "2026-11-09",
      "weekEnd": "2026-11-15",
      "isCurrent": true,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 6000,
+     "plannedCents": 0,
+     "neededReservedCents": 14000,
+     "remainingCents": 14000,
      "funded": true
     },
     {
      "weekStart": "2026-11-16",
      "weekEnd": "2026-11-22",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": true
     },
     {
      "weekStart": "2026-11-23",
      "weekEnd": "2026-11-29",
      "isCurrent": false,
-     "funded": false
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
+     "funded": true
     },
     {
      "weekStart": "2026-11-30",
      "weekEnd": "2026-12-06",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": false
     },
     {
      "weekStart": "2026-12-07",
      "weekEnd": "2026-12-13",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": false
     },
     {
      "weekStart": "2026-12-14",
      "weekEnd": "2026-12-20",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": false
     },
     {
      "weekStart": "2026-12-21",
      "weekEnd": "2026-12-27",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": false
     },
     {
      "weekStart": "2026-12-28",
      "weekEnd": "2027-01-03",
      "isCurrent": false,
+     "baseCents": 20000,
+     "reductionCents": 0,
+     "paidCents": 0,
+     "plannedCents": 0,
+     "neededReservedCents": 20000,
+     "remainingCents": 20000,
      "funded": false
     }
    ],
@@ -686,7 +729,7 @@
    "fundReservedByAccount": [
     {
      "accountId": "id0002",
-     "cents": 52500
+     "cents": 14000
     },
     {
      "accountId": "id0001",
@@ -698,35 +741,36 @@
     "weekStart": "2026-11-09",
     "weekEnd": "2026-11-15",
     "baseCents": 20000,
-    "carryCents": 40000,
     "spentCents": 6000,
-    "givenUpCents": 0,
-    "remainingCents": 54000
+    "reductionCents": 0,
+    "plannedCents": 0,
+    "neededReservedCents": 14000,
+    "remainingCents": 14000
    },
    "weeks": [
     {
      "weekStart": "2026-10-26",
      "baseCents": 20000,
-     "carryCents": 0,
      "spentCents": 0,
-     "givenUpCents": 0,
+     "reductionCents": 0,
+     "plannedCents": 0,
      "remainingCents": 20000
     },
     {
      "weekStart": "2026-11-02",
      "baseCents": 20000,
-     "carryCents": 20000,
      "spentCents": 0,
-     "givenUpCents": 0,
-     "remainingCents": 40000
+     "reductionCents": 0,
+     "plannedCents": 0,
+     "remainingCents": 20000
     },
     {
      "weekStart": "2026-11-09",
      "baseCents": 20000,
-     "carryCents": 40000,
      "spentCents": 6000,
-     "givenUpCents": 0,
-     "remainingCents": 54000
+     "reductionCents": 0,
+     "plannedCents": 0,
+     "remainingCents": 14000
     }
    ]
   },
@@ -899,14 +943,14 @@
     "refillFundId": null,
     "goal": null,
     "targetCents": 0,
-    "allocatedAvailableCents": 92500,
-    "assignedTotalCents": 92500,
+    "allocatedAvailableCents": 54000,
+    "assignedTotalCents": 54000,
     "spentFromFundCents": 0,
     "stillNeededCents": 0,
     "locations": [
      {
       "accountId": "id0002",
-      "cents": 52500,
+      "cents": 14000,
       "isReferenceAccount": true
      },
      {
@@ -915,7 +959,7 @@
       "isReferenceAccount": false
      }
     ],
-    "pendingBankTransferCents": 1500
+    "pendingBankTransferCents": 0
    },
    {
     "id": "id0081",
@@ -972,6 +1016,7 @@
     "status": "posted",
     "voidReason": null,
     "weeklyBudgetFlag": null,
+    "budgetWeekParts": null,
     "countsInWeeklyBudget": false,
     "budgetReserveReleasedCents": null,
     "refillFundId": null,
@@ -992,6 +1037,7 @@
     "status": "posted",
     "voidReason": null,
     "weeklyBudgetFlag": null,
+    "budgetWeekParts": null,
     "countsInWeeklyBudget": true,
     "budgetReserveReleasedCents": null,
     "refillFundId": null,
@@ -1012,6 +1058,7 @@
     "status": "posted",
     "voidReason": null,
     "weeklyBudgetFlag": null,
+    "budgetWeekParts": null,
     "countsInWeeklyBudget": false,
     "budgetReserveReleasedCents": null,
     "refillFundId": null,
@@ -1032,6 +1079,7 @@
     "status": "posted",
     "voidReason": null,
     "weeklyBudgetFlag": null,
+    "budgetWeekParts": null,
     "countsInWeeklyBudget": true,
     "budgetReserveReleasedCents": null,
     "refillFundId": null,
@@ -1045,11 +1093,12 @@
     "date": "2026-11-12",
     "fundId": "id0013",
     "accountId": "id0002",
-    "amountCents": 52500,
+    "amountCents": 14000,
     "kind": "assign",
     "moveId": null,
     "receivableId": null,
     "manualRelease": false,
+    "budgetWeek": null,
     "note": "Finanziamento del budget"
    },
    {
@@ -1062,6 +1111,7 @@
     "moveId": null,
     "receivableId": null,
     "manualRelease": false,
+    "budgetWeek": null,
     "note": "Settimane di budget riservate in anticipo"
    },
    {
@@ -1074,6 +1124,7 @@
     "moveId": null,
     "receivableId": null,
     "manualRelease": false,
+    "budgetWeek": null,
     "note": "Scadenza finanziata in anticipo"
    }
   ],
@@ -1259,11 +1310,11 @@
   },
   "start": {
    "liquidCents": 640000,
-   "freeCents": 537500,
-   "reservedCents": 102500
+   "freeCents": 576000,
+   "reservedCents": 64000
   },
   "minimumFree": {
-   "cents": 250000,
+   "cents": 290000,
    "date": "2027-02-08"
   },
   "insufficientLiquidity": [
@@ -1282,7 +1333,7 @@
     "date": "2026-11-12",
     "kind": "budget",
     "label": "Budget settimana (residuo)",
-    "amountCents": -54000,
+    "amountCents": -14000,
     "effectOnFreeCents": 0,
     "countedInPrudent": true,
     "projectedFromRecurringInvoice": false,
@@ -1329,7 +1380,7 @@
     "kind": "budget",
     "label": "Budget settimanale",
     "amountCents": -20000,
-    "effectOnFreeCents": -1500,
+    "effectOnFreeCents": 0,
     "countedInPrudent": true,
     "projectedFromRecurringInvoice": false,
     "coveredByFundCents": null,
@@ -1740,285 +1791,357 @@
   "dailyPoints": [
    {
     "date": "2026-11-12",
-    "liquidPrudentCents": 576000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 38500,
-    "liquidWithExpectedCents": 576000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 38500
+    "liquidPrudentCents": 616000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 40000,
+    "liquidWithExpectedCents": 616000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 40000
    },
    {
     "date": "2026-11-13",
-    "liquidPrudentCents": 576000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 38500,
-    "liquidWithExpectedCents": 576000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 38500
+    "liquidPrudentCents": 616000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 40000,
+    "liquidWithExpectedCents": 616000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 40000
    },
    {
     "date": "2026-11-14",
-    "liquidPrudentCents": 576000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 38500,
-    "liquidWithExpectedCents": 576000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 38500
+    "liquidPrudentCents": 616000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 40000,
+    "liquidWithExpectedCents": 616000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 40000
    },
    {
     "date": "2026-11-15",
-    "liquidPrudentCents": 576000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 38500,
-    "liquidWithExpectedCents": 576000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 38500
+    "liquidPrudentCents": 616000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 40000,
+    "liquidWithExpectedCents": 616000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 40000
    },
    {
     "date": "2026-11-16",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-17",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-18",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-19",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-20",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-21",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-22",
-    "liquidPrudentCents": 556000,
-    "freePrudentCents": 537500,
-    "reservedPrudentCents": 18500,
-    "liquidWithExpectedCents": 556000,
-    "freeWithExpectedCents": 537500,
-    "reservedWithExpectedCents": 18500
+    "liquidPrudentCents": 596000,
+    "freePrudentCents": 576000,
+    "reservedPrudentCents": 20000,
+    "liquidWithExpectedCents": 596000,
+    "freeWithExpectedCents": 576000,
+    "reservedWithExpectedCents": 20000
    },
    {
     "date": "2026-11-23",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 536000,
-    "freeWithExpectedCents": 536000,
+    "liquidWithExpectedCents": 576000,
+    "freeWithExpectedCents": 576000,
     "reservedWithExpectedCents": 0
    },
    {
     "date": "2026-11-24",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 536000,
-    "freeWithExpectedCents": 536000,
+    "liquidWithExpectedCents": 576000,
+    "freeWithExpectedCents": 576000,
     "reservedWithExpectedCents": 0
    },
    {
     "date": "2026-11-25",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 536000,
-    "freeWithExpectedCents": 536000,
+    "liquidWithExpectedCents": 576000,
+    "freeWithExpectedCents": 576000,
     "reservedWithExpectedCents": 0
    },
    {
     "date": "2026-11-26",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 536000,
-    "freeWithExpectedCents": 536000,
+    "liquidWithExpectedCents": 576000,
+    "freeWithExpectedCents": 576000,
     "reservedWithExpectedCents": 0
    },
    {
     "date": "2026-11-27",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 676000,
-    "freeWithExpectedCents": 641000,
+    "liquidWithExpectedCents": 716000,
+    "freeWithExpectedCents": 681000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-11-28",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 676000,
-    "freeWithExpectedCents": 641000,
+    "liquidWithExpectedCents": 716000,
+    "freeWithExpectedCents": 681000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-11-29",
-    "liquidPrudentCents": 536000,
-    "freePrudentCents": 536000,
+    "liquidPrudentCents": 576000,
+    "freePrudentCents": 576000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 676000,
-    "freeWithExpectedCents": 641000,
+    "liquidWithExpectedCents": 716000,
+    "freeWithExpectedCents": 681000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-11-30",
-    "liquidPrudentCents": 516000,
-    "freePrudentCents": 516000,
+    "liquidPrudentCents": 556000,
+    "freePrudentCents": 556000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 656000,
-    "freeWithExpectedCents": 621000,
+    "liquidWithExpectedCents": 696000,
+    "freeWithExpectedCents": 661000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-01",
-    "liquidPrudentCents": 504000,
-    "freePrudentCents": 504000,
+    "liquidPrudentCents": 544000,
+    "freePrudentCents": 544000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 644000,
-    "freeWithExpectedCents": 609000,
+    "liquidWithExpectedCents": 684000,
+    "freeWithExpectedCents": 649000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-02",
-    "liquidPrudentCents": 494000,
-    "freePrudentCents": 494000,
+    "liquidPrudentCents": 534000,
+    "freePrudentCents": 534000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 634000,
-    "freeWithExpectedCents": 599000,
+    "liquidWithExpectedCents": 674000,
+    "freeWithExpectedCents": 639000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-03",
-    "liquidPrudentCents": 494000,
-    "freePrudentCents": 494000,
+    "liquidPrudentCents": 534000,
+    "freePrudentCents": 534000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 634000,
-    "freeWithExpectedCents": 599000,
+    "liquidWithExpectedCents": 674000,
+    "freeWithExpectedCents": 639000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-04",
-    "liquidPrudentCents": 494000,
-    "freePrudentCents": 494000,
+    "liquidPrudentCents": 534000,
+    "freePrudentCents": 534000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 634000,
-    "freeWithExpectedCents": 599000,
+    "liquidWithExpectedCents": 674000,
+    "freeWithExpectedCents": 639000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-05",
-    "liquidPrudentCents": 494000,
-    "freePrudentCents": 494000,
+    "liquidPrudentCents": 534000,
+    "freePrudentCents": 534000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 634000,
-    "freeWithExpectedCents": 599000,
+    "liquidWithExpectedCents": 674000,
+    "freeWithExpectedCents": 639000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-06",
-    "liquidPrudentCents": 494000,
-    "freePrudentCents": 494000,
+    "liquidPrudentCents": 534000,
+    "freePrudentCents": 534000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 634000,
-    "freeWithExpectedCents": 599000,
+    "liquidWithExpectedCents": 674000,
+    "freeWithExpectedCents": 639000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-07",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 614000,
-    "freeWithExpectedCents": 579000,
+    "liquidWithExpectedCents": 654000,
+    "freeWithExpectedCents": 619000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-08",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 614000,
-    "freeWithExpectedCents": 579000,
+    "liquidWithExpectedCents": 654000,
+    "freeWithExpectedCents": 619000,
     "reservedWithExpectedCents": 35000
    },
    {
     "date": "2026-12-09",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 794000,
-    "freeWithExpectedCents": 714000,
+    "liquidWithExpectedCents": 834000,
+    "freeWithExpectedCents": 754000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-10",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 794000,
-    "freeWithExpectedCents": 714000,
+    "liquidWithExpectedCents": 834000,
+    "freeWithExpectedCents": 754000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-11",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 794000,
-    "freeWithExpectedCents": 714000,
+    "liquidWithExpectedCents": 834000,
+    "freeWithExpectedCents": 754000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-12",
-    "liquidPrudentCents": 474000,
-    "freePrudentCents": 474000,
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 794000,
-    "freeWithExpectedCents": 714000,
+    "liquidWithExpectedCents": 834000,
+    "freeWithExpectedCents": 754000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-13",
+    "liquidPrudentCents": 514000,
+    "freePrudentCents": 514000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 834000,
+    "freeWithExpectedCents": 754000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-14",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-15",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-16",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-17",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-18",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-19",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-20",
+    "liquidPrudentCents": 494000,
+    "freePrudentCents": 494000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 814000,
+    "freeWithExpectedCents": 734000,
+    "reservedWithExpectedCents": 80000
+   },
+   {
+    "date": "2026-12-21",
     "liquidPrudentCents": 474000,
     "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
@@ -2027,250 +2150,250 @@
     "reservedWithExpectedCents": 80000
    },
    {
-    "date": "2026-12-14",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-15",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-16",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-17",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-18",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-19",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-20",
-    "liquidPrudentCents": 454000,
-    "freePrudentCents": 454000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 774000,
-    "freeWithExpectedCents": 694000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
-    "date": "2026-12-21",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
-    "reservedWithExpectedCents": 80000
-   },
-   {
     "date": "2026-12-22",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
+    "liquidWithExpectedCents": 794000,
+    "freeWithExpectedCents": 714000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-23",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
+    "liquidWithExpectedCents": 794000,
+    "freeWithExpectedCents": 714000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-24",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
+    "liquidWithExpectedCents": 794000,
+    "freeWithExpectedCents": 714000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-25",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
+    "liquidWithExpectedCents": 794000,
+    "freeWithExpectedCents": 714000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-26",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 754000,
-    "freeWithExpectedCents": 674000,
+    "liquidWithExpectedCents": 794000,
+    "freeWithExpectedCents": 714000,
     "reservedWithExpectedCents": 80000
    },
    {
     "date": "2026-12-27",
-    "liquidPrudentCents": 434000,
-    "freePrudentCents": 434000,
+    "liquidPrudentCents": 474000,
+    "freePrudentCents": 474000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 894000,
-    "freeWithExpectedCents": 779000,
+    "liquidWithExpectedCents": 934000,
+    "freeWithExpectedCents": 819000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2026-12-28",
-    "liquidPrudentCents": 414000,
-    "freePrudentCents": 414000,
+    "liquidPrudentCents": 454000,
+    "freePrudentCents": 454000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 874000,
-    "freeWithExpectedCents": 759000,
+    "liquidWithExpectedCents": 914000,
+    "freeWithExpectedCents": 799000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2026-12-29",
-    "liquidPrudentCents": 414000,
-    "freePrudentCents": 414000,
+    "liquidPrudentCents": 454000,
+    "freePrudentCents": 454000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 874000,
-    "freeWithExpectedCents": 759000,
+    "liquidWithExpectedCents": 914000,
+    "freeWithExpectedCents": 799000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2026-12-30",
-    "liquidPrudentCents": 414000,
-    "freePrudentCents": 414000,
+    "liquidPrudentCents": 454000,
+    "freePrudentCents": 454000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 874000,
-    "freeWithExpectedCents": 759000,
+    "liquidWithExpectedCents": 914000,
+    "freeWithExpectedCents": 799000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2026-12-31",
-    "liquidPrudentCents": 414000,
-    "freePrudentCents": 414000,
+    "liquidPrudentCents": 454000,
+    "freePrudentCents": 454000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 874000,
-    "freeWithExpectedCents": 759000,
+    "liquidWithExpectedCents": 914000,
+    "freeWithExpectedCents": 799000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-01",
-    "liquidPrudentCents": 402000,
-    "freePrudentCents": 402000,
+    "liquidPrudentCents": 442000,
+    "freePrudentCents": 442000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 862000,
-    "freeWithExpectedCents": 747000,
+    "liquidWithExpectedCents": 902000,
+    "freeWithExpectedCents": 787000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-02",
-    "liquidPrudentCents": 392000,
-    "freePrudentCents": 392000,
+    "liquidPrudentCents": 432000,
+    "freePrudentCents": 432000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 852000,
-    "freeWithExpectedCents": 737000,
+    "liquidWithExpectedCents": 892000,
+    "freeWithExpectedCents": 777000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-03",
-    "liquidPrudentCents": 392000,
-    "freePrudentCents": 392000,
+    "liquidPrudentCents": 432000,
+    "freePrudentCents": 432000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 852000,
-    "freeWithExpectedCents": 737000,
+    "liquidWithExpectedCents": 892000,
+    "freeWithExpectedCents": 777000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-04",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 832000,
-    "freeWithExpectedCents": 717000,
+    "liquidWithExpectedCents": 872000,
+    "freeWithExpectedCents": 757000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-05",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 832000,
-    "freeWithExpectedCents": 717000,
+    "liquidWithExpectedCents": 872000,
+    "freeWithExpectedCents": 757000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-06",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 832000,
-    "freeWithExpectedCents": 717000,
+    "liquidWithExpectedCents": 872000,
+    "freeWithExpectedCents": 757000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-07",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 832000,
-    "freeWithExpectedCents": 717000,
+    "liquidWithExpectedCents": 872000,
+    "freeWithExpectedCents": 757000,
     "reservedWithExpectedCents": 115000
    },
    {
     "date": "2027-01-08",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 1012000,
-    "freeWithExpectedCents": 852000,
+    "liquidWithExpectedCents": 1052000,
+    "freeWithExpectedCents": 892000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-09",
-    "liquidPrudentCents": 372000,
-    "freePrudentCents": 372000,
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 1012000,
-    "freeWithExpectedCents": 852000,
+    "liquidWithExpectedCents": 1052000,
+    "freeWithExpectedCents": 892000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-10",
+    "liquidPrudentCents": 412000,
+    "freePrudentCents": 412000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1052000,
+    "freeWithExpectedCents": 892000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-11",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-12",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-13",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-14",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-15",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-16",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-17",
+    "liquidPrudentCents": 392000,
+    "freePrudentCents": 392000,
+    "reservedPrudentCents": 0,
+    "liquidWithExpectedCents": 1032000,
+    "freeWithExpectedCents": 872000,
+    "reservedWithExpectedCents": 160000
+   },
+   {
+    "date": "2027-01-18",
     "liquidPrudentCents": 372000,
     "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
@@ -2279,305 +2402,233 @@
     "reservedWithExpectedCents": 160000
    },
    {
-    "date": "2027-01-11",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-12",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-13",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-14",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-15",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-16",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-17",
-    "liquidPrudentCents": 352000,
-    "freePrudentCents": 352000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 992000,
-    "freeWithExpectedCents": 832000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
-    "date": "2027-01-18",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
-    "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
-    "reservedWithExpectedCents": 160000
-   },
-   {
     "date": "2027-01-19",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-20",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-21",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-22",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-23",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-24",
-    "liquidPrudentCents": 332000,
-    "freePrudentCents": 332000,
+    "liquidPrudentCents": 372000,
+    "freePrudentCents": 372000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 972000,
-    "freeWithExpectedCents": 812000,
+    "liquidWithExpectedCents": 1012000,
+    "freeWithExpectedCents": 852000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-25",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-26",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-27",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-28",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-29",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-30",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-01-31",
-    "liquidPrudentCents": 312000,
-    "freePrudentCents": 312000,
+    "liquidPrudentCents": 352000,
+    "freePrudentCents": 352000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 952000,
-    "freeWithExpectedCents": 792000,
+    "liquidWithExpectedCents": 992000,
+    "freeWithExpectedCents": 832000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-01",
-    "liquidPrudentCents": 280000,
-    "freePrudentCents": 280000,
+    "liquidPrudentCents": 320000,
+    "freePrudentCents": 320000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 920000,
-    "freeWithExpectedCents": 760000,
+    "liquidWithExpectedCents": 960000,
+    "freeWithExpectedCents": 800000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-02",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-03",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-04",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-05",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-06",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-07",
-    "liquidPrudentCents": 270000,
-    "freePrudentCents": 270000,
+    "liquidPrudentCents": 310000,
+    "freePrudentCents": 310000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 910000,
-    "freeWithExpectedCents": 750000,
+    "liquidWithExpectedCents": 950000,
+    "freeWithExpectedCents": 790000,
     "reservedWithExpectedCents": 160000
    },
    {
     "date": "2027-02-08",
-    "liquidPrudentCents": 250000,
-    "freePrudentCents": 250000,
+    "liquidPrudentCents": 290000,
+    "freePrudentCents": 290000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 1070000,
-    "freeWithExpectedCents": 865000,
+    "liquidWithExpectedCents": 1110000,
+    "freeWithExpectedCents": 905000,
     "reservedWithExpectedCents": 205000
    },
    {
     "date": "2027-02-09",
-    "liquidPrudentCents": 250000,
-    "freePrudentCents": 250000,
+    "liquidPrudentCents": 290000,
+    "freePrudentCents": 290000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 1070000,
-    "freeWithExpectedCents": 865000,
+    "liquidWithExpectedCents": 1110000,
+    "freeWithExpectedCents": 905000,
     "reservedWithExpectedCents": 205000
    },
    {
     "date": "2027-02-10",
-    "liquidPrudentCents": 250000,
-    "freePrudentCents": 250000,
+    "liquidPrudentCents": 290000,
+    "freePrudentCents": 290000,
     "reservedPrudentCents": 0,
-    "liquidWithExpectedCents": 1070000,
-    "freeWithExpectedCents": 865000,
+    "liquidWithExpectedCents": 1110000,
+    "freeWithExpectedCents": 905000,
     "reservedWithExpectedCents": 205000
    }
   ],
   "end": {
    "date": "2027-02-10",
-   "liquidPrudentCents": 250000,
-   "freePrudentCents": 250000,
-   "liquidWithExpectedCents": 1070000,
-   "freeWithExpectedCents": 865000
+   "liquidPrudentCents": 290000,
+   "freePrudentCents": 290000,
+   "liquidWithExpectedCents": 1110000,
+   "freeWithExpectedCents": 905000
   },
   "monthlyCashflow": [
    {
     "month": "2026-11",
     "expectedIncomeCents": 140000,
-    "outBudgetCents": 114000,
+    "outBudgetCents": 74000,
     "outFixedCents": 0,
     "outInvestmentCents": 10000,
-    "outTotalCents": 124000,
-    "netPrudentCents": -124000,
-    "netWithExpectedCents": 16000,
-    "liquidPrudentEndCents": 516000,
-    "liquidWithExpectedEndCents": 656000,
-    "freePrudentEndCents": 516000
+    "outTotalCents": 84000,
+    "netPrudentCents": -84000,
+    "netWithExpectedCents": 56000,
+    "liquidPrudentEndCents": 556000,
+    "liquidWithExpectedEndCents": 696000,
+    "freePrudentEndCents": 556000
    },
    {
     "month": "2026-12",
@@ -2588,9 +2639,9 @@
     "outTotalCents": 102000,
     "netPrudentCents": -102000,
     "netWithExpectedCents": 218000,
-    "liquidPrudentEndCents": 414000,
-    "liquidWithExpectedEndCents": 874000,
-    "freePrudentEndCents": 414000
+    "liquidPrudentEndCents": 454000,
+    "liquidWithExpectedEndCents": 914000,
+    "freePrudentEndCents": 454000
    },
    {
     "month": "2027-01",
@@ -2601,9 +2652,9 @@
     "outTotalCents": 102000,
     "netPrudentCents": -102000,
     "netWithExpectedCents": 78000,
-    "liquidPrudentEndCents": 312000,
-    "liquidWithExpectedEndCents": 952000,
-    "freePrudentEndCents": 312000
+    "liquidPrudentEndCents": 352000,
+    "liquidWithExpectedEndCents": 992000,
+    "freePrudentEndCents": 352000
    },
    {
     "month": "2027-02",
@@ -2614,9 +2665,9 @@
     "outTotalCents": 102000,
     "netPrudentCents": -102000,
     "netWithExpectedCents": 78000,
-    "liquidPrudentEndCents": 210000,
-    "liquidWithExpectedEndCents": 1030000,
-    "freePrudentEndCents": 210000
+    "liquidPrudentEndCents": 250000,
+    "liquidWithExpectedEndCents": 1070000,
+    "freePrudentEndCents": 250000
    },
    {
     "month": "2027-03",
@@ -2627,9 +2678,9 @@
     "outTotalCents": 122000,
     "netPrudentCents": -122000,
     "netWithExpectedCents": 58000,
-    "liquidPrudentEndCents": 88000,
-    "liquidWithExpectedEndCents": 1088000,
-    "freePrudentEndCents": 88000
+    "liquidPrudentEndCents": 128000,
+    "liquidWithExpectedEndCents": 1128000,
+    "freePrudentEndCents": 128000
    },
    {
     "month": "2027-04",
@@ -2640,17 +2691,17 @@
     "outTotalCents": 102000,
     "netPrudentCents": -102000,
     "netWithExpectedCents": 78000,
-    "liquidPrudentEndCents": -14000,
-    "liquidWithExpectedEndCents": 1166000,
-    "freePrudentEndCents": -14000
+    "liquidPrudentEndCents": 26000,
+    "liquidWithExpectedEndCents": 1206000,
+    "freePrudentEndCents": 26000
    }
   ],
   "coverageOfExpenses": {
    "verdict": {
-    "minFree": 250000,
+    "minFree": 290000,
     "minFreeDate": "2027-02-08",
-    "minFreeWithExpected": 536000,
-    "minFreeWithExpectedDate": "2026-11-23",
+    "minFreeWithExpected": 576000,
+    "minFreeWithExpectedDate": "2026-11-12",
     "uncovered": 0,
     "dependOnReceipts": 0,
     "shortfallPrudent": 0,
@@ -2662,14 +2713,14 @@
     "inExpected": 820000,
     "inFree": 615000,
     "outFixed": 36000,
-    "outBudget": 314000,
+    "outBudget": 274000,
     "outInvest": 40000,
-    "outTotal": 390000,
-    "outFree": 287500,
-    "freeEnd": 250000,
-    "freeEndWithExpected": 865000,
-    "totalEnd": 250000,
-    "totalEndWithExpected": 1070000
+    "outTotal": 350000,
+    "outFree": 286000,
+    "freeEnd": 290000,
+    "freeEndWithExpected": 905000,
+    "totalEnd": 290000,
+    "totalEndWithExpected": 1110000
    },
    "months": [
     {
@@ -2678,9 +2729,9 @@
      "to": "2026-11-30",
      "expectedIncomeCents": 140000,
      "expectedIncomeFreeAfterReserveCents": 105000,
-     "outTotalCents": 124000,
-     "freeEndPrudentCents": 516000,
-     "freeEndWithExpectedCents": 621000
+     "outTotalCents": 84000,
+     "freeEndPrudentCents": 556000,
+     "freeEndWithExpectedCents": 661000
     },
     {
      "month": "2026-12",
@@ -2689,8 +2740,8 @@
      "expectedIncomeCents": 320000,
      "expectedIncomeFreeAfterReserveCents": 240000,
      "outTotalCents": 102000,
-     "freeEndPrudentCents": 414000,
-     "freeEndWithExpectedCents": 759000
+     "freeEndPrudentCents": 454000,
+     "freeEndWithExpectedCents": 799000
     },
     {
      "month": "2027-01",
@@ -2699,8 +2750,8 @@
      "expectedIncomeCents": 180000,
      "expectedIncomeFreeAfterReserveCents": 135000,
      "outTotalCents": 102000,
-     "freeEndPrudentCents": 312000,
-     "freeEndWithExpectedCents": 792000
+     "freeEndPrudentCents": 352000,
+     "freeEndWithExpectedCents": 832000
     },
     {
      "month": "2027-02",
@@ -2709,8 +2760,8 @@
      "expectedIncomeCents": 180000,
      "expectedIncomeFreeAfterReserveCents": 135000,
      "outTotalCents": 62000,
-     "freeEndPrudentCents": 250000,
-     "freeEndWithExpectedCents": 865000
+     "freeEndPrudentCents": 290000,
+     "freeEndWithExpectedCents": 905000
     }
    ],
    "lines": [
@@ -2719,11 +2770,11 @@
      "direction": "out",
      "type": "budget",
      "label": "Budget settimanale (4 settimane)",
-     "amountCents": -114000,
-     "effectOnFreeCents": -21500,
+     "amountCents": -74000,
+     "effectOnFreeCents": -20000,
      "status": "ok",
-     "freeAfterPrudentCents": 516000,
-     "freeAfterWithExpectedCents": 621000
+     "freeAfterPrudentCents": 556000,
+     "freeAfterWithExpectedCents": 661000
     },
     {
      "date": "2026-11-12",
@@ -2733,8 +2784,8 @@
      "amountCents": -10000,
      "effectOnFreeCents": 0,
      "status": "ok",
-     "freeAfterPrudentCents": 537500,
-     "freeAfterWithExpectedCents": 537500
+     "freeAfterPrudentCents": 576000,
+     "freeAfterWithExpectedCents": 576000
     },
     {
      "date": "2026-11-27",
@@ -2744,8 +2795,8 @@
      "amountCents": 140000,
      "effectOnFreeCents": 105000,
      "status": null,
-     "freeAfterPrudentCents": 536000,
-     "freeAfterWithExpectedCents": 641000
+     "freeAfterPrudentCents": 576000,
+     "freeAfterWithExpectedCents": 681000
     },
     {
      "date": "2026-12-01",
@@ -2755,8 +2806,8 @@
      "amountCents": -12000,
      "effectOnFreeCents": -12000,
      "status": "ok",
-     "freeAfterPrudentCents": 504000,
-     "freeAfterWithExpectedCents": 609000
+     "freeAfterPrudentCents": 544000,
+     "freeAfterWithExpectedCents": 649000
     },
     {
      "date": "2026-12-02",
@@ -2766,8 +2817,8 @@
      "amountCents": -10000,
      "effectOnFreeCents": -10000,
      "status": "ok",
-     "freeAfterPrudentCents": 494000,
-     "freeAfterWithExpectedCents": 599000
+     "freeAfterPrudentCents": 534000,
+     "freeAfterWithExpectedCents": 639000
     },
     {
      "date": "2026-12-07",
@@ -2777,8 +2828,8 @@
      "amountCents": -80000,
      "effectOnFreeCents": -80000,
      "status": "ok",
-     "freeAfterPrudentCents": 414000,
-     "freeAfterWithExpectedCents": 759000
+     "freeAfterPrudentCents": 454000,
+     "freeAfterWithExpectedCents": 799000
     },
     {
      "date": "2026-12-09",
@@ -2788,8 +2839,8 @@
      "amountCents": 120000,
      "effectOnFreeCents": 90000,
      "status": null,
-     "freeAfterPrudentCents": 474000,
-     "freeAfterWithExpectedCents": 714000
+     "freeAfterPrudentCents": 514000,
+     "freeAfterWithExpectedCents": 754000
     },
     {
      "date": "2026-12-09",
@@ -2799,8 +2850,8 @@
      "amountCents": 60000,
      "effectOnFreeCents": 45000,
      "status": null,
-     "freeAfterPrudentCents": 474000,
-     "freeAfterWithExpectedCents": 714000
+     "freeAfterPrudentCents": 514000,
+     "freeAfterWithExpectedCents": 754000
     },
     {
      "date": "2026-12-27",
@@ -2810,8 +2861,8 @@
      "amountCents": 140000,
      "effectOnFreeCents": 105000,
      "status": null,
-     "freeAfterPrudentCents": 434000,
-     "freeAfterWithExpectedCents": 779000
+     "freeAfterPrudentCents": 474000,
+     "freeAfterWithExpectedCents": 819000
     },
     {
      "date": "2027-01-01",
@@ -2821,8 +2872,8 @@
      "amountCents": -12000,
      "effectOnFreeCents": -12000,
      "status": "ok",
-     "freeAfterPrudentCents": 402000,
-     "freeAfterWithExpectedCents": 747000
+     "freeAfterPrudentCents": 442000,
+     "freeAfterWithExpectedCents": 787000
     },
     {
      "date": "2027-01-02",
@@ -2832,8 +2883,8 @@
      "amountCents": -10000,
      "effectOnFreeCents": -10000,
      "status": "ok",
-     "freeAfterPrudentCents": 392000,
-     "freeAfterWithExpectedCents": 737000
+     "freeAfterPrudentCents": 432000,
+     "freeAfterWithExpectedCents": 777000
     },
     {
      "date": "2027-01-04",
@@ -2843,8 +2894,8 @@
      "amountCents": -80000,
      "effectOnFreeCents": -80000,
      "status": "ok",
-     "freeAfterPrudentCents": 312000,
-     "freeAfterWithExpectedCents": 792000
+     "freeAfterPrudentCents": 352000,
+     "freeAfterWithExpectedCents": 832000
     },
     {
      "date": "2027-01-08",
@@ -2854,8 +2905,8 @@
      "amountCents": 120000,
      "effectOnFreeCents": 90000,
      "status": null,
-     "freeAfterPrudentCents": 372000,
-     "freeAfterWithExpectedCents": 852000
+     "freeAfterPrudentCents": 412000,
+     "freeAfterWithExpectedCents": 892000
     },
     {
      "date": "2027-01-08",
@@ -2865,8 +2916,8 @@
      "amountCents": 60000,
      "effectOnFreeCents": 45000,
      "status": null,
-     "freeAfterPrudentCents": 372000,
-     "freeAfterWithExpectedCents": 852000
+     "freeAfterPrudentCents": 412000,
+     "freeAfterWithExpectedCents": 892000
     },
     {
      "date": "2027-02-01",
@@ -2876,8 +2927,8 @@
      "amountCents": -40000,
      "effectOnFreeCents": -40000,
      "status": "ok",
-     "freeAfterPrudentCents": 250000,
-     "freeAfterWithExpectedCents": 865000
+     "freeAfterPrudentCents": 290000,
+     "freeAfterWithExpectedCents": 905000
     },
     {
      "date": "2027-02-01",
@@ -2887,8 +2938,8 @@
      "amountCents": -12000,
      "effectOnFreeCents": -12000,
      "status": "ok",
-     "freeAfterPrudentCents": 280000,
-     "freeAfterWithExpectedCents": 760000
+     "freeAfterPrudentCents": 320000,
+     "freeAfterWithExpectedCents": 800000
     },
     {
      "date": "2027-02-02",
@@ -2898,8 +2949,8 @@
      "amountCents": -10000,
      "effectOnFreeCents": -10000,
      "status": "ok",
-     "freeAfterPrudentCents": 270000,
-     "freeAfterWithExpectedCents": 750000
+     "freeAfterPrudentCents": 310000,
+     "freeAfterWithExpectedCents": 790000
     },
     {
      "date": "2027-02-08",
@@ -2909,8 +2960,8 @@
      "amountCents": 120000,
      "effectOnFreeCents": 90000,
      "status": null,
-     "freeAfterPrudentCents": 250000,
-     "freeAfterWithExpectedCents": 865000
+     "freeAfterPrudentCents": 290000,
+     "freeAfterWithExpectedCents": 905000
     },
     {
      "date": "2027-02-08",
@@ -2920,8 +2971,8 @@
      "amountCents": 60000,
      "effectOnFreeCents": 45000,
      "status": null,
-     "freeAfterPrudentCents": 250000,
-     "freeAfterWithExpectedCents": 865000
+     "freeAfterPrudentCents": 290000,
+     "freeAfterWithExpectedCents": 905000
     }
    ],
    "overdueReceivablesNotCounted": [
@@ -2974,13 +3025,6 @@
    {
     "type": "planned_item_to_confirm_as_active",
     "plannedId": "id0024"
-   },
-   {
-    "type": "bank_transfer_to_confirm",
-    "fundId": "id0013",
-    "fromAccountId": "id0001",
-    "toAccountId": "id0002",
-    "cents": 1500
    },
    {
     "type": "bank_transfer_to_confirm",

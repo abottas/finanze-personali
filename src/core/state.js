@@ -46,7 +46,7 @@ export function defaultSettings(today) {
     forecastDays: 90,
     autoFunding: false,
     urgentDays: 30,
-    budget: { weeklyCents: 0, startDate: today, carryOver: true, carryDeficit: true, accountId: null, fundId: null, lastFundedWeek: null, advanceWeeks: 0, sourceAccountId: null },
+    budget: { weeklyCents: 0, startDate: today, carryOver: false, carryDeficit: false, accountId: null, fundId: null, lastFundedWeek: null, advanceWeeks: 0, sourceAccountId: null },
     taxRules: [],
     taxProfile: defaultTaxProfile(),
     plannedFunding: { enabled: false, horizonDays: 30, sourceAccountId: null, lastRunDate: null },
@@ -111,6 +111,7 @@ export function migrateState(st) {
   for (const t of st.invoiceTemplates ?? []) { t.reserveCents ??= null; t.review ??= false; t.note ??= ''; t.origin ??= null; }
   st.settings.taxProfile.verifiedYear ??= null;
   st.settings.taxProfile.opening ??= null;
+  st.settings.budget.carryOver = false; st.settings.budget.carryDeficit = false;   // settimane indipendenti: nessun riporto
   st.settings.autoFunding ??= false;   // il finanziamento di budget e scadenze parte SOLO se lo chiedi tu
   st.settings.budget.advanceWeeks = 0; st.settings.budget.sourceAccountId ??= null;   // settimane in anticipo: ora è un'azione esplicita, non una regola
   st.settings.taxProfile.inpsDeduction ??= 'accrued';

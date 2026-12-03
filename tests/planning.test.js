@@ -17,18 +17,16 @@ test('budget: il residuo si calcola dalle spese della settimana (lun 15 giu 2026
   const b = budgetStatus(s, TODAY);
   assert.equal(b.spentCents, 4000); assert.equal(b.remainingCents, 11000); assert.equal(b.carryCents, 0);
 });
-test('budget: l\'avanzo si riporta; il disavanzo si riporta solo se configurato', async () => {
+test('budget: le settimane sono INDIPENDENTI (nessun riporto di avanzo né di sforo)', async () => {
   let { s, a1 } = await base();
   ({ state: s } = await C.updateBudget(s, ctx(), { weeklyCents: 10000, startDate: '2026-06-01' }));
-  ({ state: s } = await exp(s, a1, 3000, '2026-06-02')); // sett. 1: avanzo 7000
-  ({ state: s } = await exp(s, a1, 14000, '2026-06-09')); // sett. 2: 10000+7000-14000 = disavanzo -? => 3000 residuo
-  ({ state: s } = await exp(s, a1, 20000, '2026-06-10')); // sett. 2 totale 34000 → residuo -17000
-  let b = budgetStatus(s, TODAY); // sett. 3 (15 giu): carry = -17000
-  assert.equal(b.carryCents, -17000); assert.equal(b.remainingCents, 10000 - 17000);
-  ({ state: s } = await C.updateBudget(s, ctx(), { carryDeficit: false }));
-  b = budgetStatus(s, TODAY); assert.equal(b.carryCents, 0); assert.equal(b.remainingCents, 10000);
-  ({ state: s } = await C.updateBudget(s, ctx(), { carryOver: false }));
-  assert.equal(budgetStatus(s, TODAY).carryCents, 0);
+  ({ state: s } = await exp(s, a1, 3000, '2026-06-02'));       // sett. 1: avanzano 70, ma NON si riportano
+  ({ state: s } = await exp(s, a1, 14000, '2026-06-09'));      // sett. 2: spesi 140 su 100
+  ({ state: s } = await exp(s, a1, 20000, '2026-06-10'));      // sett. 2 totale 340 → sforo 240, ma NON pesa sulla settimana dopo
+  const b = budgetStatus(s, TODAY);                            // sett. 3 (15 giu)
+  assert.equal(b.carryCents, 0); assert.equal(b.remainingCents, 10000); assert.equal(b.spentCents, 0);
+  const w2 = b.weeks.find((w) => w.weekStart === '2026-06-08');
+  assert.equal(w2.spent, 34000); assert.equal(w2.remaining, 10000 - 34000);
 });
 test('budget: spese pagate da un fondo o in categorie escluse non pesano sul budget', async () => {
   let { s, a1 } = await base();
