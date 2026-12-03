@@ -860,6 +860,7 @@ export function createActions(api) {
       });
     },
     'planned-funding-now': () => runPlannedNow(),
+    'budget-open': () => { location.hash = '#/budget'; },
     'toggle-auto-funding': async () => { const on = !st().settings.autoFunding; await api.commit((s, c) => C.updateSettings(s, c, { autoFunding: on })); api.toast(on ? 'Finanziamento automatico attivato' : 'Finanziamento automatico spento: decidi tu quando riservare'); },
     'budget-account-set': async (el) => {
       await api.commit((s, c) => C.setBudgetAccount(s, c, { accountId: el.dataset.acc }));

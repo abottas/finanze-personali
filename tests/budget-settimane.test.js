@@ -112,3 +112,20 @@ test('rilascio fatto PRIMA della v0.20 (senza settimana): conta sulla settimana 
   await expectError(C.setBudgetReleaseWeek(s, ctx(), assign.id, W2), 'non_applicabile');   // solo i rilasci manuali
   assert.deepEqual(validateState(s), []);
 });
+
+import { budgetWeekLayout } from '../src/core/budget.js';
+test('mappa per settimana: Revolut = settimana corrente; BBVA = 180 poi 220; un conto che non basta lascia una riga "parziale"', async () => {
+  let { s, rev, bbva, f } = await world();
+  s = (await C.releaseFromFund(s, ctx(), f, 4000, '', bbva, { budgetWeek: W2 })).state;                      // 180 · 220
+  let L = budgetWeekLayout(s, W1);
+  assert.deepEqual(L.rows[rev].map((r) => [r.week, r.cents, r.partial]), [[W1, 22000, false]]);
+  assert.deepEqual(L.rows[bbva].map((r) => [r.week, r.cents, r.partial]), [[W2, 18000, false], [W3, 22000, false]]);
+  // tolgo 100 € di riserva da BBVA a mano senza ridurre la settimana (è una riserva che manca): l'ultima settimana risulta parziale
+  const sNo = await C.releaseFromFund(s, ctx(), f, 10000, '', bbva, { budgetWeek: W3 });                      // riduce la settimana 3 di 100 (budget 120)
+  assert.equal(budgetWeekLayout(sNo.state, W1).rows[bbva].at(-1).cents, 12000);
+  // BBVA ha meno del dovuto: settimana 3 coperta solo in parte
+  const s2 = structuredClone(s); s2.allocations.push({ id: 'x1', fundId: f, accountId: bbva, cents: -10000, date: W1, kind: 'release', moveId: null, note: '', createdAt: s.meta.createdAt, receivableId: null });
+  L = budgetWeekLayout(s2, W1);
+  assert.deepEqual(L.rows[bbva].map((r) => [r.week, r.cents, r.partial]), [[W2, 18000, false], [W3, 12000, true]]);
+  assert.equal(L.rows[bbva].at(-1).need, 22000);
+});

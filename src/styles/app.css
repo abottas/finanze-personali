@@ -335,3 +335,6 @@ button.item:active { opacity: .6; }
 .split-row { grid-template-columns: 1fr 120px; align-items: center; margin-bottom: 6px; }
 .split-row input.money { min-height: 44px; font-size: 18px; padding: 8px 12px; }
 .weeks .list.wk .item { padding-top: 8px; padding-bottom: 8px; }
+.frow.partial .dotc { background: repeating-linear-gradient(135deg, var(--pos) 0 3px, transparent 3px 6px); border: 1.5px dashed var(--pos); }
+.frow.partial { opacity: .95; }
+.frow.partial .nm { white-space: normal; }

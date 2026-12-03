@@ -165,3 +165,39 @@ function snapshotLite(state, b) {
   for (const t of state.transactions) if (t.status === 'posted' && t.fundId === b.fundId) { if (t.accountId === b.accountId) haveAcc += t.cents; else pool += t.cents; }
   return { haveAcc: Math.max(0, haveAcc), pool: Math.max(0, pool) };
 }
+
+/**
+ * Dove sta, SETTIMANA PER SETTIMANA, il denaro riservato al budget: per ogni conto le righe {week, cents} in ordine.
+ * Il denaro del conto spese copre prima la settimana corrente; gli altri conti coprono ciò che manca e poi le settimane future, in ordine.
+ * `partial` = la settimana non è coperta del tutto (tratteggiata nella Panoramica). Riserve oltre i bisogni → riga senza settimana.
+ */
+export function budgetWeekLayout(state, today, weeksAhead = 12) {
+  const b = state.settings.budget;
+  if (!b.fundId || b.weeklyCents <= 0) return null;
+  const m = budgetWeeksModel(state, today, weeksAhead);
+  if (!m.started) return null;
+  const by = {};
+  for (const a of state.allocations) if (a.fundId === b.fundId) by[a.accountId] = (by[a.accountId] ?? 0) + a.cents;
+  for (const t of state.transactions) if (t.status === 'posted' && t.fundId === b.fundId) by[t.accountId] = (by[t.accountId] ?? 0) + t.cents;
+  const weeks = m.weeks.filter((w) => w.weekStart >= m.current).map((w) => ({ ...w, left: w.need }));
+  const rows = {};
+  const put = (acc, w, cents) => {
+    const list = (rows[acc] ??= []);
+    const key = w ? w.weekStart : null;
+    const ex = list.find((r) => r.week === key);
+    if (ex) ex.cents += cents; else list.push({ week: key, weekEnd: w?.weekEnd ?? null, current: !!w?.current, cents, need: w?.need ?? 0 });
+  };
+  const fill = (acc, amount) => {
+    let rem = amount;
+    for (const w of weeks) { if (rem <= 0) break; if (w.left <= 0) continue; const c = Math.min(rem, w.left); put(acc, w, c); w.left -= c; rem -= c; }
+    if (rem > 0) put(acc, null, rem);
+  };
+  if ((by[b.accountId] ?? 0) > 0) fill(b.accountId, by[b.accountId]);
+  for (const [acc, c] of Object.entries(by).filter(([id, c]) => id !== b.accountId && c > 0).sort((x, y) => y[1] - x[1])) fill(acc, c);
+  const left = Object.fromEntries(weeks.map((w) => [w.weekStart, w.left]));
+  for (const list of Object.values(rows)) {
+    for (const r of list) r.partial = r.week != null && left[r.week] > 0;
+    list.sort((x, y) => (x.week == null ? 1 : y.week == null ? -1 : x.week < y.week ? -1 : 1));
+  }
+  return { rows, weeks: weeks.map((w) => ({ weekStart: w.weekStart, need: w.need, uncovered: w.left })) };
+}

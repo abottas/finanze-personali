@@ -2,7 +2,7 @@
 import { html, raw, esc } from './html.js';
 import { I } from './icons.js';
 import { createActions } from './actions.js';
-import { viewOverview, viewMoves, viewFunds, viewIncome, viewPlan, viewSettings, viewAnalysis, viewSituation } from './views.js';
+import { viewOverview, viewMoves, viewFunds, viewIncome, viewPlan, viewSettings, viewAnalysis, viewSituation, viewBudget } from './views.js';
 import { Vault, KDF_ITERATIONS, checkPasswordStrength, MIN_PASSWORD_LENGTH } from '../crypto/vault.js';
 import { IdbStorage } from '../storage/adapters.js';
 import { createEmptyState, makeCtx, migrateState } from '../core/state.js';
@@ -15,7 +15,7 @@ import { today as todayLocal } from '../core/dates.js';
 import { AppError } from '../core/errors.js';
 import * as C from '../core/commands.js';
 
-const VERSION = '0.20.2';
+const VERSION = '0.21.0';
 const $ = (s) => document.querySelector(s);
 const root = $('#app'), sheetRoot = $('#sheet-root'), toastEl = $('#toast'), cover = $('#cover');
 
@@ -227,6 +227,7 @@ function render() {
     case 'plan': content = viewPlan(app); break;
     case 'analysis': content = viewAnalysis(app); break;
     case 'situation': content = viewSituation(app); break;
+    case 'budget': content = viewBudget(app); break;
     case 'settings': content = viewSettings(app, r.sub); tabs = false; break;
     default: content = viewOverview(app);
   }

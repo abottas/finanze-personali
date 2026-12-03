@@ -57,9 +57,9 @@ await g.waitForFunction(() => /Settimana finanziata/.test(document.body.textCont
 assert.doesNotMatch(await g.textContent('.screen'), /Settimana non finanziata/);
 await gshot('41-budget-finanziato');
 const budgetRow = await g.textContent('.screen');
-assert.match(budgetRow, /Budget settimanale/);                                         // il fondo compare tra i soldi del conto spese
+assert.match(budgetRow, /Budget ·/);                                         // il fondo compare tra i soldi del conto spese
 step('BUDGET: calendario settimane finanziate; settimane in anticipo = azione esplicita');
-await g.evaluate(() => { location.hash = '#/settings/budget'; }); await g.waitForSelector('button[data-action=budget-advance]');
+await g.evaluate(() => { location.hash = '#/budget'; }); await g.waitForSelector('button[data-action=budget-advance]');
 assert.ok(/finanziata/i.test(await g.locator('.screen').innerText()) && /Budget/.test(await g.locator('.screen').innerText()), 'calendario settimane'); await gshot('41b-budget-calendario');
 await g.click('button[data-action=budget-advance]'); await g.waitForSelector('.sheet select[name=weeks]');
 assert.ok(/non ne riserva altre da sola/.test(await g.locator('.sheet').innerText()), 'nessun rinnovo automatico');
@@ -69,7 +69,7 @@ assert.ok((await g.locator('.sheet').innerText()).includes('non registra nessun 
 await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('RISERVE AUTOMATICHE spente di partenza; fondo di una scadenza con importo modificabile');
-await g.evaluate(() => { location.hash = '#/settings/budget'; }); await g.waitForSelector('button[data-action=toggle-auto-funding]');
+await g.evaluate(() => { location.hash = '#/budget'; }); await g.waitForSelector('button[data-action=toggle-auto-funding]');
 assert.ok(/Accendi le riserve automatiche/.test(await g.locator('.screen').innerText()), 'riserve automatiche spente di partenza');
 step('TRASFERIMENTO dal conto spese: spunta "Prendili dal budget settimanale"');
 await g.evaluate(() => { location.hash = '#/moves'; }); await g.waitForSelector('.fab'); await g.click('.fab'); await g.waitForSelector('.sheet');
@@ -92,19 +92,19 @@ await g.check('.sheet input[name=bsplit]'); await g.waitForFunction(() => docume
 await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('RILASCIO per settimana: "Cambia" apre la scelta della settimana');
-await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
-await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
+await g.evaluate(() => { location.hash = '#/budget'; }); await g.waitForSelector('button[data-action=fund]');
+await g.locator('button[data-action=fund]', { hasText: 'Rilascia dal budget' }).first().click(); await g.waitForSelector('.sheet');
 await g.click('.sheet button[data-action=release]'); await g.waitForSelector('.sheet select[name=bweek]');
 await g.fill('.sheet input[name=amount]', '10'); await g.click('.sheet button[type=submit]'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.waitForTimeout(300);
-await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet button[data-action=release-week]');
+await g.locator('button[data-action=fund]', { hasText: 'Rilascia dal budget' }).first().click(); await g.waitForSelector('.sheet button[data-action=release-week]');
 await g.click('.sheet button[data-action=release-week]');
 await g.waitForSelector('.sheet select[name=week]', { timeout: 5000 }); await gshot('41l-cambia-settimana-rilascio');
 await g.click('.sheet button[type=submit]'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('Sposta fondo: elenco per conto con spunte, un bonifico per parte');
-await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
-await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
+await g.evaluate(() => { location.hash = '#/budget'; }); await g.waitForSelector('button[data-action=fund]');
+await g.locator('button[data-action=fund]', { hasText: 'Rilascia dal budget' }).first().click(); await g.waitForSelector('.sheet');
 await g.click('.sheet button[data-action=relocate-fund]'); await g.waitForSelector('.sheet input[type=checkbox][name^=mv_]');
 assert.ok((await g.locator('.sheet').innerText()).includes('Quella su'), 'parti per conto');
 const cb = g.locator('.sheet input[type=checkbox][name^=mv_]').first();

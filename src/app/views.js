@@ -9,7 +9,7 @@ import { estimateTaxes, taxLedger } from '../core/tax.js';
 import { monthlyPace } from '../core/allocation.js';
 import { BANKS } from '../core/palette.js';
 import { snapshot, fundNeed, pendingTransfers, reserveProgress, fundProgress, childFunds } from '../core/derive.js';
-import { budgetStatus, countsInWeeklyBudget, budgetWeeksCoverage } from '../core/budget.js';
+import { budgetStatus, countsInWeeklyBudget, budgetWeeksCoverage, budgetWeekLayout } from '../core/budget.js';
 import { forecast, expandPlanned } from '../core/forecast.js';
 import { formatEuro } from '../core/money.js';
 import { formatDate, formatDateLong, diffDays, addDays as addDaysD } from '../core/dates.js';
@@ -37,6 +37,8 @@ export function dueItems(st, today, days = 7) {
 export function moneyMap(app, snap) {
   const st = app.state;
   const funds = st.funds.filter((f) => !f.archived);
+  const layout = budgetWeekLayout(st, app.today);
+  const bFund = layout ? st.funds.find((f) => f.id === st.settings.budget.fundId) : null;
   const name = (id) => st.accounts.find((x) => x.id === id)?.name ?? '—';
   const active = st.accounts.filter((a) => !a.archived);
   // Un blocco per conto ("tasca"). I conti della stessa banca (es. Tasse + PAC) si raggruppano sotto un'unica intestazione.
@@ -44,14 +46,17 @@ export function moneyMap(app, snap) {
     const bal = snap.balances[a.id], free = snap.freeByAccount[a.id];
     const inv = a.type === 'investment';
     const at = (f) => snap.funds[f.id].byAccount[a.id] ?? 0;       // quanto di QUESTO conto è riservato al fondo (virtuale)
-    const fl = inv ? [] : funds.filter((f) => at(f) > 0 || (f.accountId === a.id && (f.kind === 'goal' || f.kind === 'tax')));
-    const denom = Math.max(bal, fl.reduce((t, f) => t + Math.max(0, at(f)), 0), 1);
+    const bRows = inv ? [] : (layout?.rows[a.id] ?? []);
+    const fl = inv ? [] : funds.filter((f) => f.id !== st.settings.budget.fundId && (at(f) > 0 || (f.accountId === a.id && (f.kind === 'goal' || f.kind === 'tax'))));
+    const bSum = bRows.reduce((t, r) => t + r.cents, 0);
+    const denom = Math.max(bal, fl.reduce((t, f) => t + Math.max(0, at(f)), 0) + bSum, 1);
     const w = (c) => ((Math.max(0, c) / denom) * 100).toFixed(1);
     return html`<div class="${nested ? 'pocket' : 'acct'}">
       <button class="head" data-action="edit-account" data-id="${a.id}">${accountTile(a, nested ? 'sm' : '')}<div class="grow"><div class="t">${a.name}</div><div class="small muted">${a.role ?? (inv ? 'Investito' : 'Saldo bancario')}</div></div><div class="bal num">${a.balanceUnknown ? pill('Da aggiornare', 'warn') : amt(bal)}</div></button>
       ${a.balanceUnknown ? html`<div class="row between small"><span class="muted">Saldo non ancora inserito</span><button class="btn sm primary inline" data-action="set-balance" data-id="${a.id}">Imposta saldo</button></div>` : ''}
       ${inv ? html`<div class="frow"><span class="dotc col-navy"></span><span class="nm">Investito · non è liquidità</span><span class="am num">${a.balanceUnknown ? 'da aggiornare' : amt(bal)}</span></div>` : html`
-      ${!a.balanceUnknown && (bal > 0 || fl.length) ? html`<div class="map-bar" aria-hidden="true">${fl.map((f) => html`<i class="col-${f.color}" data-w="${w(at(f))}"></i>`)}<i class="free" data-w="${w(free)}"></i></div>` : ''}
+      ${!a.balanceUnknown && (bal > 0 || fl.length || bRows.length) ? html`<div class="map-bar" aria-hidden="true">${bSum > 0 ? html`<i class="col-green" data-w="${w(bSum)}"></i>` : ''}${fl.map((f) => html`<i class="col-${f.color}" data-w="${w(at(f))}"></i>`)}<i class="free" data-w="${w(free)}"></i></div>` : ''}
+      ${bFund ? bRows.map((r) => html`<button class="frow ${r.partial ? 'partial' : ''}" data-action="budget-open"><span class="dotc col-green"></span><span class="nm ellipsis">🧺 Budget · ${r.week ? `${formatDate(r.week)} – ${formatDate(r.weekEnd)}` : 'eccedenza'}${r.current ? ' · corrente' : ''}${r.partial ? html` ${pill('parziale: ' + formatEuro(r.cents) + ' su ' + formatEuro(r.need), 'warn')}` : ''}</span><span class="am num">${amt(r.cents)}</span></button>`) : ''}
       ${fl.map((f) => html`<button class="frow" data-action="fund" data-id="${f.id}"><span class="dotc col-${f.color}"></span><span class="nm ellipsis">${f.icon} ${f.name}${f.accountId !== a.id && at(f) > 0 ? html` ${pill('da trasferire a ' + name(f.accountId), 'warn')}` : ''}</span><span class="am num">${amt(at(f))}</span></button>`)}
       <div class="frow ${a.balanceUnknown ? '' : free < 0 ? 'bad' : 'free'}"><span class="dotc ${a.balanceUnknown ? 'col-gray' : free < 0 ? 'col-red' : 'col-green'}"></span><span class="nm">${a.balanceUnknown ? 'Libero da spendere' : free < 0 ? 'Vincolato oltre il saldo' : 'Libero da spendere'}</span><span class="am num">${a.balanceUnknown ? 'da aggiornare' : amt(free)}</span></div>`}
     </div>`;
@@ -191,7 +196,7 @@ export function viewOverview(app) {
     ${earningsCard(app)}
 
     <section class="card">
-      <h2>Budget della settimana</h2>
+      <h2>Budget della settimana <button class="link-btn small" data-nav="budget">Gestisci</button></h2>
       ${bs.baseCents <= 0 ? html`${empty('Budget non impostato', 'Imposta un importo settimanale in Impostazioni → Budget e accantonamenti.')}<button class="btn block" data-nav="settings/budget">Imposta budget</button>` : !bs.started ? html`<div class="muted">Il budget partirà il ${formatDate(st.settings.budget.startDate)}.</div>` : html`
         <div class="row between"><div><div class="small muted">Residuo (${formatDate(bs.weekStart)} – ${formatDate(bs.weekEnd)})</div><div class="num" data-big>${amt(bs.remainingCents, { tone: true })}</div></div>
         <div class="r small muted">Speso ${amt(bs.spentCents)}${bs.plannedCents ? html`<br>Programmato ${amt(bs.plannedCents)}` : ''}<br>su ${amt(bs.baseCents - bs.givenUpCents)}${bs.givenUpCents ? html`<br>(ridotto di ${amt(bs.givenUpCents)})` : ''}</div></div>
@@ -300,6 +305,7 @@ export function viewFunds(app) {
   const goals = group('goal').filter((f) => !f.parentId).sort((a, b) => prio(a) - prio(b) || ((a.goal.deadline ?? '9') < (b.goal.deadline ?? '9') ? -1 : 1));
   return html`<div class="screen">
     ${topbar('Fondi', 'Denaro libero, assegnato e già speso', html`<button class="icon-btn" data-action="new-fund" aria-label="Nuovo fondo">${I.plus}</button>`)}
+    ${(() => { const bs0 = budgetStatus(st, today); return bs0.started && st.settings.budget.fundId ? html`<section class="card"><div class="row between"><div><div class="small muted">Budget della settimana</div><div class="num" data-big>${amt(bs0.remainingCents, { tone: true })}</div><div class="small muted">${formatDate(bs0.weekStart)} – ${formatDate(bs0.weekEnd)}</div></div><button class="btn primary" data-nav="budget">Apri il Budget</button></div></section>` : ''; })()}
     <section class="card">
       <h2>Per conto</h2>
       ${st.accounts.length === 0 ? empty('Nessun conto') : html`<ul class="list">${st.accounts.filter((a) => !a.archived && a.type !== 'investment').map((a) => {
@@ -439,7 +445,8 @@ export function viewSettings(app, sub) {
       ${row(I.list, 'Categorie', `${st.categories.filter((c) => c.kind !== 'adjustment').length} categorie`, 'settings/categories')}
       ${row(I.shield, 'Tasse e contributi', st.settings.taxProfile.enabled ? 'Forfettario + Gestione Separata attivo' : 'Non attivo', 'settings/tax')}
       ${row(I.plan, 'Calendario e avvisi', 'Notifiche iPhone via Calendario', 'settings/calendar')}
-      ${row(I.list, 'Budget e accantonamenti', 'Budget settimanale, riporto, regole fiscali', 'settings/budget')}
+      ${row(I.list, 'Budget settimanale', 'Settimane, riserve, conto spese', 'budget')}
+      ${row(I.list, 'Scadenze e accantonamenti', 'Scadenze finanziate, regole fiscali', 'settings/budget')}
       ${row(I.check, 'Controlli di quadratura', app.integrity ? (app.integrity.ok ? (app.integrity.warnings ? `${app.integrity.warnings} avvisi` : 'Tutto quadra') : `${app.integrity.errors} errori`) : 'Verifica in corso…', 'settings/integrity')}
       ${row(I.list, 'Storico delle modifiche', `${st.audit.length} voci · catena di hash`, 'settings/history')}
     </section>
@@ -458,10 +465,11 @@ function settingsAccounts(app, back) {
     <section class="card"><ul class="list">${st.accounts.map((a) => html`<li><button class="item ${a.archived ? 'void' : ''}" data-action="edit-account" data-id="${a.id}">${accountTile(a)}<div class="grow"><div class="t">${a.name}${a.archived ? ' (archiviato)' : ''}</div><div class="s">${ACC_LABEL[a.type]} · dal ${formatDate(a.openingDate, { year: true })}</div></div><div class="r num">${amt(snap.balances[a.id])}</div></button></li>`)}</ul>
     ${st.accounts.length === 0 ? empty('Nessun conto') : ''}</section></div>`;
 }
-function settingsBudget(app, back) {
+
+/** Pagina Budget: tutto il budget settimanale in un posto solo (si apre con un tocco dalla Panoramica). */
+export function viewBudget(app) {
   const st = app.state, b = st.settings.budget;
-  const funds = byId(st.funds);
-  return html`<div class="screen no-tabs">${back}${topbar('Budget e accantonamenti')}
+  return html`<div class="screen"><button class="back" data-nav="overview">${I.back}Panoramica</button>${topbar('Budget', 'settimana per settimana')}
     <section class="card"><h2>Budget settimanale <button class="link-btn small" data-action="edit-budget">Modifica</button></h2>
       <div class="kv"><span class="k">Importo</span><span class="num">${amt(b.weeklyCents)}</span><span class="k">Dal</span><span>${formatDate(b.startDate, { year: true })}</span>
       <span class="k">Settimane</span><span>indipendenti (nessun riporto)</span></div>
@@ -475,9 +483,17 @@ function settingsBudget(app, back) {
       </div>
         ${weeksCalendar(st, app.today)}
         <div class="btn-row"><button class="btn primary" data-action="budget-fund-now">Finanzia la settimana</button><button class="btn" data-action="budget-advance">Riserva settimane in anticipo</button></div>
+        <div class="spacer10"></div><button class="btn block" data-action="fund" data-id="${b.fundId}">Rilascia dal budget · storico</button>
         <div class="spacer10"></div><button class="btn danger block" data-action="budget-fund-off">Disattiva</button>`
       : html`<p class="small mt0">Con 500 € in conto e un budget di 220 €, i 220 vanno <b>riservati</b>: il libero vero è 280. Attiva il finanziamento per trattare il budget come un fondo, ogni settimana.</p>
         <button class="btn primary block" data-action="budget-fund-setup" ${b.weeklyCents > 0 ? '' : raw('disabled')}>Finanzia il budget come un fondo</button>${b.weeklyCents > 0 ? '' : html`<div class="small muted mt8">Imposta prima l'importo settimanale.</div>`}`}</section>
+  </div>`;
+}
+function settingsBudget(app, back) {
+  const st = app.state, b = st.settings.budget;
+  const funds = byId(st.funds);
+  return html`<div class="screen no-tabs">${back}${topbar('Scadenze e accantonamenti')}
+    <section class="card"><h2>Budget settimanale</h2><p class="small mt0">Importo, settimane finanziate, conto spese e rilasci sono nella pagina <b>Budget</b>.</p><button class="btn primary block" data-nav="budget">Apri il Budget</button></section>
     <section class="card"><h2>Scadenze finanziate in anticipo ${st.settings.plannedFunding.enabled ? pill('attivo', 'pos') : pill('non attivo')}</h2>
       <p class="small mt0">Quando premi "Finanzia ora" l'app riserva il denaro delle scadenze dei prossimi giorni (abbonamenti, PAC, rinnovi…) dal conto che scegli, così non lo alloci altrove. Non lo fa da sola. Se il conto è diverso da quello di pagamento compare il <b>bonifico da fare</b>.</p>
       <div class="kv"><span class="k">Orizzonte</span><span>${st.settings.plannedFunding.horizonDays} giorni</span><span class="k">Conto predefinito</span><span>${st.accounts.find((a) => a.id === st.settings.plannedFunding.sourceAccountId)?.name ?? 'il conto di pagamento'}</span></div>
