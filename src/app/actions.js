@@ -865,6 +865,18 @@ export function createActions(api) {
       await api.commit((s, c) => C.setBudgetAccount(s, c, { accountId: el.dataset.acc }));
       api.closeSheet?.(); api.toast('Conto spese del budget cambiato');
     },
+    'release-week': (el) => {
+      const a = byId('allocations', el.dataset.id);
+      const cur = a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn);
+      const opts = weekChoices(10).map((w) => [w.weekStart, `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · budget ${formatEuro(w.base)}`]);
+      if (!opts.some(([v]) => v === cur)) opts.unshift([cur, `${formatDate(cur)} (settimana già passata)`]);
+      api.openSheet({
+        title: 'A quale settimana si riferisce', submit: 'Salva',
+        body: html`<div class="note">Rilascio di <b>${formatEuro(-a.cents)}</b> del ${formatDate(a.date, { year: true })}. Cambia solo la settimana a cui toglie budget: l'importo e il denaro non si muovono. Prima della v0.20 i rilasci contavano sulla settimana in cui li avevi fatti.</div>
+          ${select('week', 'Riduce il budget della settimana', opts, cur)}`,
+        onSubmit: async (v) => { await api.commit((s, c) => C.setBudgetReleaseWeek(s, c, a.id, v.week)); api.toast('Settimana corretta'); },
+      });
+    },
     'budget-account': () => {
       const b = st().settings.budget;
       const opts = accOpts().filter(([id]) => id !== b.accountId);
@@ -1002,18 +1014,6 @@ export function createActions(api) {
       const b = st().settings.budget;
       const ok = budgetOn() && f.elements.from?.value === b.accountId;
       row.hidden = !ok; if (hint) hint.hidden = !ok; if (!ok && f.elements.twb) f.elements.twb.checked = false;
-    },
-    'release-week': (el) => {
-      const a = byId('allocations', el.dataset.id);
-      const cur = a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn);
-      const opts = weekChoices(10).map((w) => [w.weekStart, `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · budget ${formatEuro(w.base)}`]);
-      if (!opts.some(([v]) => v === cur)) opts.unshift([cur, `${formatDate(cur)} (settimana già passata)`]);
-      api.openSheet({
-        title: 'A quale settimana si riferisce', submit: 'Salva',
-        body: html`<div class="note">Rilascio di <b>${formatEuro(-a.cents)}</b> del ${formatDate(a.date, { year: true })}. Cambia solo la settimana a cui toglie budget: l'importo e il denaro non si muovono. Prima della v0.20 i rilasci contavano sulla settimana in cui li avevi fatti.</div>
-          ${select('week', 'Riduce il budget della settimana', opts, cur)}`,
-        onSubmit: async (v) => { await api.commit((s, c) => C.setBudgetReleaseWeek(s, c, a.id, v.week)); api.toast('Settimana corretta'); },
-      });
     },
     'planned-weeks': (el) => {
       const f = el.form; if (!f) return;

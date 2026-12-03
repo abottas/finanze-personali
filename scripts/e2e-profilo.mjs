@@ -91,6 +91,17 @@ await g.waitForFunction(() => document.querySelector('#pl-weeks') && !document.q
 await g.check('.sheet input[name=bsplit]'); await g.waitForFunction(() => document.querySelector('.sheet .split') && !document.querySelector('.sheet .split').hidden); await gshot('41k-scadenza-settimane');
 await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
+step('RILASCIO per settimana: "Cambia" apre la scelta della settimana');
+await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
+await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
+await g.click('.sheet button[data-action=release]'); await g.waitForSelector('.sheet select[name=bweek]');
+await g.fill('.sheet input[name=amount]', '10'); await g.click('.sheet button[type=submit]'); await g.waitForSelector('.sheet', { state: 'detached' });
+await g.waitForTimeout(300);
+await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet button[data-action=release-week]');
+await g.click('.sheet button[data-action=release-week]');
+await g.waitForSelector('.sheet select[name=week]', { timeout: 5000 }); await gshot('41l-cambia-settimana-rilascio');
+await g.click('.sheet button[type=submit]'); await g.waitForSelector('.sheet', { state: 'detached' });
+await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('Sposta fondo: elenco per conto con spunte, un bonifico per parte');
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');
