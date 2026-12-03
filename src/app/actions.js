@@ -375,13 +375,14 @@ export function createActions(api) {
           <label class="check"><input type="checkbox" name="autoExecute" ${p?.autoExecute ? raw('checked') : ''}><span>Esegui <b>automaticamente</b> alla scadenza (solo se c'è denaro libero sufficiente nella tasca di origine)</span></label>` : ''}
         ${p ? select('account', 'Conto da cui paghi', accs, p.accountId, { hint: 'Il conto dove i soldi devono trovarsi al momento del pagamento. Se è diverso da quello di accantonamento compare il bonifico da fare.' }) : ''}
         ${p ? '' : html`${select('account', 'Conto da cui paghi', accs, accs[0]?.[0])}
-          ${select('fundMode', 'Copertura', [['none', 'Nessun fondo (pesa sul libero)'], ['new', 'Crea un fondo dedicato'], ...(funds.length ? [['existing', 'Usa un fondo esistente']] : [])], 'none')}
+          ${select('fundMode', 'Copertura', [['none', 'Nessun fondo (pesa sul libero)'], ...(budgetOn() ? [['budget', 'Dal budget settimanale (nessun fondo)']] : []), ['new', 'Crea un fondo dedicato'], ...(funds.length ? [['existing', 'Usa un fondo esistente']] : [])], 'none', { hint: '"Dal budget settimanale": la spesa pesa sulla settimana in cui la paghi, come una spesa normale, senza creare fondi né contare due volte nelle previsioni.' })}
           ${funds.length ? select('fund', 'Fondo esistente', funds, funds[0][0]) : ''}`}
+        ${p && budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment' ? html`<label class="check"><input type="checkbox" name="wbp" ${p.weeklyBudget ? raw('checked') : ''}><span>Dal budget settimanale: pesa sulla settimana in cui la paghi</span></label>` : ''}
         ${p ? html`<button type="button" class="btn danger block" data-action="cancel-planned" data-id="${p.id}">Elimina scadenza</button>` : ''}`,
       onSubmit: async (v) => {
         const common = { name: v.name, cents: money(v.amount), dueDate: v.due, priority: Number(v.priority), categoryId: v.category, autoPay: v.autoPay === 'on', remindDays: Number(v.remind), recurrence: v.recurrence, fundingAccountId: v.funding || null, leadDays: Number(v.lead), toAccountId: v.toAccount || null, autoExecute: v.autoExecute === 'on' };
-        if (p) await api.commit((s, c) => C.updatePlanned(s, c, p.id, { ...common, accountId: v.account }));
-        else await api.commit((s, c) => C.addPlanned(s, c, { ...common, kind: v.kind, accountId: v.account, fundMode: v.fundMode, fundId: v.fund || null }));
+        if (p) await api.commit((s, c) => C.updatePlanned(s, c, p.id, { ...common, accountId: v.account, ...(v.wbp !== undefined || (budgetOn() && !p.fundId && !p.toAccountId && p.kind !== 'investment') ? { weeklyBudget: v.wbp === 'on' } : {}) }));
+        else await api.commit((s, c) => C.addPlanned(s, c, { ...common, kind: v.kind, accountId: v.account, fundMode: v.fundMode === 'budget' ? 'none' : v.fundMode, fundId: v.fund || null, weeklyBudget: v.fundMode === 'budget' }));
       },
     });
   }

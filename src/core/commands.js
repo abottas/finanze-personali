@@ -142,7 +142,7 @@ export function addTransaction(state, ctx, { accountId, date = ctx.today, cents,
  */
 function linkBudget(s, ctx, t, log) {
   const b = s.settings.budget;
-  if (!b.fundId || !b.accountId || b.weeklyCents <= 0 || t.kind !== 'expense' || t.fundId || t.plannedId) return;
+  if (!b.fundId || !b.accountId || b.weeklyCents <= 0 || t.kind !== 'expense' || t.fundId || (t.plannedId && t.weeklyBudget !== true)) return;
   if (t.date < b.startDate || t.date < weekStart(ctx.today, s.settings.weekStartsOn)) return;
   if (!countsInWeeklyBudget(s, t)) return;
   const fund = s.funds.find((f) => f.id === b.fundId);
@@ -627,16 +627,17 @@ export function closeReceivable(state, ctx, id, note = '') {
 }
 
 // ───────────────────── Acquisti programmati / spese straordinarie ─────────────────────
-export function addPlanned(state, ctx, { name, kind = 'purchase', cents, dueDate, priority = 2, accountId, fundMode = 'new', fundId = null, recurrence = 'none', categoryId = 'cat_other', autoPay = false, remindDays = 2, confirm = null, origin = null, toAccountId = null, autoExecute = false, fundingAccountId = null, leadDays = 0 }) {
+export function addPlanned(state, ctx, { name, kind = 'purchase', cents, dueDate, priority = 2, accountId, fundMode = 'new', fundId = null, recurrence = 'none', categoryId = 'cat_other', autoPay = false, remindDays = 2, confirm = null, origin = null, toAccountId = null, autoExecute = false, fundingAccountId = null, leadDays = 0, weeklyBudget = false }) {
   return mutate(state, ctx, (s, log) => {
     find(s.accounts, accountId, 'Conto');
+    if (weeklyBudget) req(s.settings.budget.fundId && kind !== 'investment' && !toAccountId, 'budget_non_applicabile', 'Il budget settimanale vale solo per una spesa e con il budget finanziato');
     if (fundingAccountId) find(s.accounts, fundingAccountId, 'Conto di accantonamento');
     req(Number.isInteger(leadDays) && leadDays >= 0 && leadDays <= 14, 'giorni', 'Giorni di anticipo da 0 a 14');
     assertCents(cents);
     req(cents > 0, 'importo', 'L\'importo deve essere positivo');
     req(isDate(dueDate), 'data_non_valida', 'Data non valida');
-    const p = { id: ctx.newId(), name: needName(name), kind, cents, dueDate, anchorDay: Number(dueDate.slice(8)), priority, accountId, fundId: null, recurrence, status: 'planned', createdAt: ctx.nowIso, categoryId, autoPay: !!autoPay, remindDays, confirm, origin, toAccountId, autoExecute: !!autoExecute && !!toAccountId, fundingAccountId: fundingAccountId || null, leadDays };
-    if (fundMode === 'new') {
+    const p = { id: ctx.newId(), name: needName(name), kind, cents, dueDate, anchorDay: Number(dueDate.slice(8)), priority, accountId, fundId: null, recurrence, status: 'planned', createdAt: ctx.nowIso, categoryId, autoPay: !!autoPay, remindDays, confirm, origin, toAccountId, autoExecute: !!autoExecute && !!toAccountId, fundingAccountId: fundingAccountId || null, leadDays, weeklyBudget: weeklyBudget === true ? true : null };
+    if (fundMode === 'new' && !p.weeklyBudget) {
       const f = { id: ctx.newId(), name: `Per: ${p.name}`.slice(0, 80), kind: 'planned', accountId, goal: null, plannedId: p.id, archived: false, createdAt: ctx.nowIso, color: 'purple', icon: '🛍️', parentId: null, provisional: false, origin: null };
       s.funds.push(f);
       p.fundId = f.id;
@@ -674,6 +675,11 @@ export function updatePlanned(state, ctx, id, patch) {
       p.accountId = na.id;
     }
     if (patch.fundingAccountId !== undefined) { if (patch.fundingAccountId) find(s.accounts, patch.fundingAccountId, 'Conto di accantonamento'); p.fundingAccountId = patch.fundingAccountId || null; }
+    if (patch.weeklyBudget !== undefined) {
+      req(patch.weeklyBudget === null || typeof patch.weeklyBudget === 'boolean', 'flag', 'Valore non valido');
+      if (patch.weeklyBudget === true) req(s.settings.budget.fundId && p.kind !== 'investment' && !p.toAccountId && !p.fundId, 'budget_non_applicabile', 'Serve il budget finanziato, una spesa senza fondo collegato');
+      p.weeklyBudget = patch.weeklyBudget === true ? true : null;
+    }
     if (patch.leadDays !== undefined) { req(Number.isInteger(patch.leadDays) && patch.leadDays >= 0 && patch.leadDays <= 14, 'giorni', 'Giorni di anticipo da 0 a 14'); p.leadDays = patch.leadDays; }
     if (!p.toAccountId) p.autoExecute = false;
     log('update', 'planned', id, before, copy(p));
@@ -725,11 +731,12 @@ export function completePlanned(state, ctx, { id, date = ctx.today, cents, accou
     } else {
       const isInvest = p.kind === 'investment';          // un PAC senza destinazione è un movimento di investimento, non una spesa
       const f = !isInvest && useFund && p.fundId ? s.funds.find((x) => x.id === p.fundId) : null;
-      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, plannedDueDate: p.dueDate, note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
+      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, plannedDueDate: p.dueDate, weeklyBudget: !isInvest && p.weeklyBudget === true ? true : null, note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
       checkTxFields(s, ctx, t);
       s.transactions.push(t);
       doneId = t.id;
       log('create', 'transaction', t.id, null, t, `Acquisto programmato eseguito: ${p.name}${tag}`);
+      if (t.weeklyBudget === true) linkBudget(s, ctx, t, log);          // voce "dal budget settimanale": consuma la settimana come una spesa normale
       // Investimento senza tasca di destinazione: la riserva destinata a questa voce viene comunque consumata (altrimenti resterebbe vincolata oltre il saldo).
       const pf1 = isInvest && p.fundId ? s.funds.find((x) => x.id === p.fundId && x.kind === 'planned') : null;
       if (pf1) {
@@ -798,7 +805,7 @@ export function runPlannedFunding(state, ctx, { force = false } = {}) {
     if (!pf.enabled) { res.skipped = 'non_attivo'; return res; }
     if (!force && pf.lastRunDate === ctx.today) { res.skipped = 'gia_fatto'; return res; }
     const horizon = addDays(ctx.today, pf.horizonDays);
-    const items = s.planned.filter((p) => p.status === 'planned' && !p.confirm && p.dueDate <= horizon).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.priority - b.priority));
+    const items = s.planned.filter((p) => p.status === 'planned' && !p.confirm && p.weeklyBudget !== true && p.dueDate <= horizon).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.priority - b.priority));
     let snap = snapshot(s);
     for (const p of items) {
       let f = p.fundId ? s.funds.find((x) => x.id === p.fundId) : null;

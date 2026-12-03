@@ -115,3 +115,30 @@ test('la spunta del budget vale solo dal conto spese del budget finanziato', asy
   const b = await C.addAccount(a.state, ctx(), { name: 'B', openingCents: 0, openingDate: '2026-01-01' });
   await expectError(C.addTransfer(b.state, ctx(), { fromAccountId: a.result, toAccountId: b.result, cents: 1000, weeklyBudget: true }), 'budget_non_applicabile');
 });
+
+// ───── Spese programmate "dal budget settimanale" (nessun fondo) ─────
+import { forecast } from '../src/core/forecast.js';
+test('spesa programmata dal budget settimanale: nessun fondo, non si conta due volte in previsione, quando la paghi consuma la settimana', async () => {
+  let { s, rev, f } = await setup();
+  const r = await C.addPlanned(s, ctx(), { name: 'Barbiere', kind: 'purchase', cents: 2500, dueDate: '2026-06-16', accountId: rev, fundMode: 'none', recurrence: 'none', categoryId: 'cat_other', weeklyBudget: true }); s = r.state;
+  const p = s.planned.find((x) => x.id === r.result);
+  assert.equal(p.weeklyBudget, true); assert.equal(p.fundId, null);
+  assert.equal(s.funds.filter((x) => x.kind === 'planned').length, 0);                         // nessun fondo creato
+  assert.equal(forecast(s, W1, 30).events.some((e) => e.kind === 'planned' && e.plannedId === p.id), false);   // già dentro il budget della settimana
+  const done = await C.completePlanned(s, ctx({ today: '2026-06-16' }), { id: p.id, date: '2026-06-16' }); s = done.state;
+  const t = s.transactions.find((x) => x.id === done.result);
+  assert.equal(t.weeklyBudget, true); assert.equal(t.fundId, f);                                // consuma il fondo della settimana
+  assert.equal(budgetStatus(s, '2026-06-16').spentCents, 2500); assert.equal(resv(s, f, rev), 22000 - 2500);
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+});
+test('spesa programmata "dal budget": non vale con il budget non finanziato né per gli investimenti; il finanziamento delle scadenze la salta', async () => {
+  let { s, rev } = await setup();
+  const base = { name: 'X', cents: 2500, dueDate: '2026-06-16', accountId: rev, fundMode: 'none', recurrence: 'none', categoryId: 'cat_other', weeklyBudget: true };
+  await expectError(C.addPlanned(s, ctx(), { ...base, kind: 'investment' }), 'budget_non_applicabile');
+  const bare = await C.addAccount(createEmptyState(ctx()), ctx(), { name: 'Solo', openingCents: 1000, openingDate: '2026-01-01' });
+  await expectError(C.addPlanned(bare.state, ctx(), { ...base, accountId: bare.result, kind: 'purchase' }), 'budget_non_applicabile');   // budget non finanziato
+  s = (await C.addPlanned(s, ctx(), { ...base, kind: 'purchase' })).state;
+  s = (await C.setPlannedFunding(s, ctx(), { enabled: true, horizonDays: 30, sourceAccountId: rev })).state;
+  const out = await C.runPlannedFunding(s, ctx(), { force: true });
+  assert.equal(out.result.created, 0); assert.equal(out.result.funded, 0);
+});

@@ -66,6 +66,7 @@ export function forecast(state, today, days = state.settings.forecastDays) {
   const occ = [];
   for (const p of state.planned) {
     if (p.status !== 'planned' || p.confirm === 'active') continue;   // "da confermare come attiva": non pesa finché non la confermi
+    if (p.weeklyBudget === true) continue;                            // "dal budget settimanale": è già dentro il budget della settimana, non si conta due volte
     for (const d of expandPlanned(p, today, end)) occ.push({ p, d });
   }
   occ.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.p.id < b.p.id ? -1 : 1));

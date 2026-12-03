@@ -97,7 +97,7 @@ export function buildAiExport(state, { today, nowIso, appVersion = null }) {
       id: p.id, name: p.name, kind: p.kind, status: p.status, isRecurring: p.recurrence !== 'none', recurrence: p.recurrence,
       amountCents: p.cents, nextDueDate: p.dueDate, anchorDay: p.anchorDay, leadDays: p.leadDays ?? 0, priority: p.priority,
       categoryId: p.categoryId ?? null, paymentAccountId: p.accountId, fundingAccountId: p.fundingAccountId ?? null, toInvestmentAccountId: p.toAccountId ?? null,
-      autoDebit: !!p.autoPay, autoExecute: !!p.autoExecute, confirmationNeeded: p.confirm ?? null, origin: p.origin ?? null,
+      fromWeeklyBudget: p.weeklyBudget === true, autoDebit: !!p.autoPay, autoExecute: !!p.autoExecute, confirmationNeeded: p.confirm ?? null, origin: p.origin ?? null,
       coverage: open ? { fundId: f ? f.id : null, fundAvailableCents: f ? avail : null, reservedOnPaymentAccountCents: f ? atPay : null, fundedCents: f ? funded : 0, stillToFundCents: p.cents - (f ? funded : 0), state: state_ } : null,
     };
   }).sort((a, b) => (a.nextDueDate < b.nextDueDate ? -1 : a.nextDueDate > b.nextDueDate ? 1 : a.id < b.id ? -1 : 1));

@@ -12,7 +12,8 @@ import { addDays, weekStart } from './dates.js';
  *  • mai: scadenze programmate e spese pagate da un altro fondo.
  */
 export function countsInWeeklyBudget(state, t) {
-  if (t.status !== 'posted' || t.kind !== 'expense' || t.plannedId) return false;
+  if (t.status !== 'posted' || t.kind !== 'expense') return false;
+  if (t.plannedId && t.weeklyBudget !== true) return false;     // le scadenze sono impegni a parte, salvo quelle segnate "dal budget settimanale"
   const b = state.settings.budget;
   if (t.fundId && t.fundId !== b.fundId) return false;
   if (t.weeklyBudget === true) return true;

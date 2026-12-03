@@ -82,6 +82,12 @@ await g.waitForFunction(() => document.querySelector('#twb-row').hidden === true
 await gshot('41j-trasferimento-budget');
 await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
+step('SCADENZA "dal budget settimanale": opzione nella copertura');
+await g.evaluate(() => { location.hash = '#/plan'; }); await g.waitForSelector('button[data-action=new-planned]'); await g.click('button[data-action=new-planned]'); await g.waitForSelector('.sheet select[name=fundMode]');
+const cov = await g.locator('.sheet select[name=fundMode] option').allTextContents();
+assert.ok(cov.some((t) => /Dal budget settimanale/.test(t)), 'opzione dal budget settimanale: ' + cov.join('|'));
+await g.click('.sheet button[data-action=close-sheet] >> nth=-1'); await g.waitForSelector('.sheet', { state: 'detached' });
+await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 step('Sposta fondo: elenco per conto con spunte, un bonifico per parte');
 await g.evaluate(() => { location.hash = '#/overview'; }); await g.waitForTimeout(300);
 await g.locator('button[data-action=fund]', { hasText: 'Budget settimanale' }).first().click(); await g.waitForSelector('.sheet');

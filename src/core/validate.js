@@ -138,6 +138,7 @@ export function validateState(st) {
     if (![1, 2, 3].includes(p.priority)) bad(`acquisto ${p.id}: priorità non valida`);
     if (!['none', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(p.recurrence)) bad(`acquisto ${p.id}: ricorrenza non valida`);
     if (p.confirm != null && !['active', 'date'].includes(p.confirm)) bad(`acquisto ${p.id}: stato di conferma non valido`);
+    if (p.weeklyBudget != null && typeof p.weeklyBudget !== 'boolean') bad(`acquisto ${p.id}: flag budget non valido`);
     if (!['purchase', 'extraordinary', 'subscription', 'renewal', 'investment'].includes(p.kind)) bad(`acquisto ${p.id}: tipo non valido`);
     if (p.categoryId != null && !has('categories', p.categoryId)) bad(`acquisto ${p.id}: categoria inesistente`);
     if (!Number.isInteger(p.remindDays) || p.remindDays < 0 || p.remindDays > 30) bad(`acquisto ${p.id}: promemoria non valido`);
