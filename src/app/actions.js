@@ -238,7 +238,8 @@ export function createActions(api) {
     const sn = snap(), sf = sn.funds[id];
     const need = fundNeed(st(), f, sn);
     const acc = st().accounts.find((a) => a.id === f.accountId)?.name;
-    const al = st().allocations.filter((a) => a.fundId === id).slice(-5).reverse();
+    const isBudgetFund = id === st().settings.budget.fundId;
+    const al = st().allocations.filter((a) => a.fundId === id).slice(isBudgetFund ? -10 : -5).reverse();
     api.openSheet({
       title: `${f.icon} ${f.name}`, submit: null, cancel: 'Chiudi',
       body: html`<div class="card"><div class="small muted">Disponibile nel fondo</div><div class="big num stat-big">${amt(sf.available)}</div>
@@ -248,7 +249,7 @@ export function createActions(api) {
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="move-fund" data-id="${id}">Sposta ad altro fondo</button><button class="btn" data-action="edit-fund" data-id="${id}">Modifica</button></div>
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="relocate-fund" data-id="${id}">Sposta su altro conto</button><button class="btn danger" data-action="close-fund" data-id="${id}">Chiudi fondo</button></div>
         <div class="note">Assegnare o rilasciare <b>non muove denaro in banca</b>: cambia solo quanto del conto è vincolato.</div>
-        ${al.length ? html`<div class="section-title">Ultime allocazioni</div><div class="card"><ul class="list">${al.map((a) => html`<li class="item"><div class="grow"><div class="t">${a.kind === 'assign' ? 'Assegnato' : a.kind === 'release' ? 'Rilasciato' : 'Spostamento'}</div><div class="s">${formatDate(a.date, { year: true })}${a.note ? ' · ' + a.note : ''}</div></div><div class="r num">${amt(a.cents, { tone: true, plus: true })}</div></li>`)}</ul></div>` : ''}`,
+        ${al.length ? html`<div class="section-title">Ultime allocazioni</div><div class="card"><ul class="list">${al.map((a) => html`<li class="item"><div class="grow"><div class="t">${a.kind === 'assign' ? 'Assegnato' : a.kind === 'release' ? 'Rilasciato' : 'Spostamento'}</div><div class="s">${formatDate(a.date, { year: true })}${a.note ? ' · ' + a.note : ''}</div>${isBudgetFund && a.kind === 'release' && a.manual ? html`<div class="s">Riduce la settimana del ${formatDate(a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn), { year: true })} <button class="link-btn small" data-action="release-week" data-id="${a.id}">Cambia</button></div>` : ''}</div><div class="r num">${amt(a.cents, { tone: true, plus: true })}</div></li>`)}</ul></div>` : ''}`,
     });
   }
   function simpleAmountSheet(title, label, hint, run, { max = null } = {}) {
@@ -1001,6 +1002,18 @@ export function createActions(api) {
       const b = st().settings.budget;
       const ok = budgetOn() && f.elements.from?.value === b.accountId;
       row.hidden = !ok; if (hint) hint.hidden = !ok; if (!ok && f.elements.twb) f.elements.twb.checked = false;
+    },
+    'release-week': (el) => {
+      const a = byId('allocations', el.dataset.id);
+      const cur = a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn);
+      const opts = weekChoices(10).map((w) => [w.weekStart, `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · budget ${formatEuro(w.base)}`]);
+      if (!opts.some(([v]) => v === cur)) opts.unshift([cur, `${formatDate(cur)} (settimana già passata)`]);
+      api.openSheet({
+        title: 'A quale settimana si riferisce', submit: 'Salva',
+        body: html`<div class="note">Rilascio di <b>${formatEuro(-a.cents)}</b> del ${formatDate(a.date, { year: true })}. Cambia solo la settimana a cui toglie budget: l'importo e il denaro non si muovono. Prima della v0.20 i rilasci contavano sulla settimana in cui li avevi fatti.</div>
+          ${select('week', 'Riduce il budget della settimana', opts, cur)}`,
+        onSubmit: async (v) => { await api.commit((s, c) => C.setBudgetReleaseWeek(s, c, a.id, v.week)); api.toast('Settimana corretta'); },
+      });
     },
     'planned-weeks': (el) => {
       const f = el.form; if (!f) return;

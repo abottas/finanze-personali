@@ -196,6 +196,19 @@ function linkBudget(s, ctx, t, log) {
   const list = Object.entries(released).map(([accountId, cents]) => ({ accountId, cents }));
   if (list.length) t.budgetReleased = list;
 }
+/** Corregge A QUALE settimana si riferisce un "Rilascia" fatto a mano sul fondo budget (importo e denaro non cambiano). Tracciato nel registro. */
+export function setBudgetReleaseWeek(state, ctx, allocationId, week) {
+  return mutate(state, ctx, (s, log) => {
+    const b = s.settings.budget;
+    const al = find(s.allocations, allocationId, 'Allocazione');
+    req(b.fundId && al.fundId === b.fundId && al.kind === 'release' && al.manual, 'non_applicabile', 'Vale solo per un rilascio fatto a mano dal fondo budget');
+    req(isDate(week) && weekStart(week, s.settings.weekStartsOn) === week, 'settimana', 'Settimana non valida');
+    req(week >= weekStart(b.startDate, s.settings.weekStartsOn), 'settimana', 'La settimana precede l\'inizio del budget');
+    const before = copy(al);
+    al.budgetWeek = week;
+    log('update', 'allocation', al.id, before, copy(al), `Rilascio di ${formatEuro(-al.cents)} riferito alla settimana del ${week}`);
+  });
+}
 /** Annulla/ricalcola una spesa che aveva liberato riserve del budget: le riserve tornano (nei limiti del libero di ciascun conto). */
 function unreleaseBudget(s, ctx, t, log) {
   const list = [...(t.budgetReleased ?? [])];

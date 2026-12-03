@@ -97,3 +97,18 @@ test('settimane indipendenti: nessun riporto e il rilascio manuale non riporta n
   const st2 = budgetStatus(s, W2);
   assert.equal(st2.carryCents, 0); assert.equal(st2.prevWeekRemainingCents, 22000 - 5000);                    // l'avanzo di ieri torna libero, non si somma
 });
+
+test('rilascio fatto PRIMA della v0.20 (senza settimana): conta sulla settimana in cui è stato fatto; si può riassegnare', async () => {
+  let { s, rev, bbva, f } = await world();
+  s = (await C.releaseFromFund(s, ctx(), f, 4000, '', bbva, { budgetWeek: W1 })).state;
+  const al = s.allocations.at(-1); delete al.budgetWeek;                                   // come i rilasci vecchi: nessuna settimana indicata
+  assert.equal(weekOf(s, W1).reduction, 4000); assert.equal(weekOf(s, W2).reduction, 0);   // finisce sulla settimana corrente
+  s = (await C.setBudgetReleaseWeek(s, ctx(), al.id, W2)).state;
+  assert.equal(weekOf(s, W1).reduction, 0); assert.equal(weekOf(s, W2).reduction, 4000); assert.equal(weekOf(s, W2).base, 18000);
+  assert.ok(s.audit.some((e) => e.entity === 'allocation' && /riferito alla settimana/.test(e.note)));   // tracciato
+  assert.equal(byAcc(s, f, bbva), 40000);                                                  // il denaro non si è mosso
+  await expectError(C.setBudgetReleaseWeek(s, ctx(), al.id, '2026-06-23'), 'settimana');   // non è un lunedì
+  const assign = s.allocations.find((a) => a.kind === 'assign');
+  await expectError(C.setBudgetReleaseWeek(s, ctx(), assign.id, W2), 'non_applicabile');   // solo i rilasci manuali
+  assert.deepEqual(validateState(s), []);
+});
