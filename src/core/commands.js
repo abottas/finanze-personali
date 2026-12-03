@@ -212,6 +212,18 @@ export function updateTransaction(state, ctx, id, patch) {
   });
 }
 
+/** Annullando un movimento di una scadenza RICORRENTE già eseguita, la scadenza torna alla data che era stata chiusa (se non è stata cambiata nel frattempo). */
+function reopenRecurringPlanned(s, t, log) {
+  if (!t.plannedId || !t.plannedDueDate) return;
+  const p = s.planned.find((x) => x.id === t.plannedId);
+  if (!p || p.status !== 'planned' || p.recurrence === 'none') return;
+  const step = { monthly: 1, quarterly: 3, yearly: 12 };
+  const after = p.recurrence === 'weekly' ? addDays(t.plannedDueDate, 7) : addMonths(t.plannedDueDate, step[p.recurrence], p.anchorDay);
+  if (p.dueDate !== after) return;
+  const pb = copy(p);
+  p.dueDate = t.plannedDueDate;
+  log('reopen', 'planned', p.id, pb, copy(p), 'Movimento annullato: la scadenza torna alla data originale');
+}
 /** Le correzioni non cancellano: il movimento resta nello storico come "annullato" con motivo. */
 export function voidTransaction(state, ctx, id, reason) {
   return mutate(state, ctx, (s, log) => {
@@ -245,6 +257,7 @@ export function voidTransaction(state, ctx, id, reason) {
         log('reopen', 'planned', p.id, pb, copy(p), 'Movimento di acquisto annullato');
       }
     }
+    reopenRecurringPlanned(s, t, log);
   });
 }
 
@@ -290,6 +303,7 @@ export function voidTransfer(state, ctx, id, reason) {
     t.status = 'void';
     t.voidReason = needReason(reason);
     log('void', 'transfer', id, before, copy(t), t.voidReason);
+    reopenRecurringPlanned(s, t, log);
     if (t.budgetReleaseCents) {                         // trasferimento preso dal budget: la riserva torna (nei limiti del libero)
       const bu = s.settings.budget, rel = t.budgetReleaseCents;
       delete t.budgetReleaseCents;
@@ -704,14 +718,14 @@ export function completePlanned(state, ctx, { id, date = ctx.today, cents, accou
         const r = Math.min(snapshot(s).funds[pf0.id].byAccount[from.id] ?? 0, amount);
         if (r > 0) { const al = pushAllocation(s, ctx, pf0.id, -r, 'release', `Versamento eseguito: ${p.name}`, null, from.id); log('release', 'allocation', al.id, null, al, 'Riserva della scadenza consumata dal versamento'); }
       }
-      const t = { id: ctx.newId(), fromAccountId: from.id, toAccountId: to.id, cents: amount, date, note: cleanNote(p.name), purpose: 'investment', fundId: null, plannedId: p.id, status: 'posted', voidReason: null, createdAt: ctx.nowIso };
+      const t = { id: ctx.newId(), fromAccountId: from.id, toAccountId: to.id, cents: amount, date, note: cleanNote(p.name), purpose: 'investment', fundId: null, plannedId: p.id, plannedDueDate: p.dueDate, status: 'posted', voidReason: null, createdAt: ctx.nowIso };
       s.transfers.push(t);
       doneId = t.id;
       log('create', 'transfer', t.id, null, t, `Versamento in investimento ${from.name} → ${to.name}: ${p.name}${tag}`);
     } else {
       const isInvest = p.kind === 'investment';          // un PAC senza destinazione è un movimento di investimento, non una spesa
       const f = !isInvest && useFund && p.fundId ? s.funds.find((x) => x.id === p.fundId) : null;
-      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
+      const t = { id: ctx.newId(), accountId: accountId ?? p.accountId, date, cents: -amount, kind: isInvest ? 'investment' : 'expense', categoryId: categoryId ?? p.categoryId ?? (isInvest ? 'cat_invest' : 'cat_other'), fundId: f ? f.id : null, receivableId: null, plannedId: p.id, plannedDueDate: p.dueDate, note: cleanNote(p.name), status: 'posted', voidReason: null, createdAt: ctx.nowIso, updatedAt: ctx.nowIso };
       checkTxFields(s, ctx, t);
       s.transactions.push(t);
       doneId = t.id;

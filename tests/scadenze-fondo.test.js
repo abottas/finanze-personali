@@ -101,3 +101,20 @@ test('PAC senza tasca di destinazione: viene registrato come investimento, ma la
   assert.ok(snapshot(s).freeByAccount[t.trd] >= 0);                                     // niente "vincolato oltre il saldo"
   assert.deepEqual(validateState(s), []);
 });
+
+test('annullare un movimento di una scadenza RICORRENTE riporta la scadenza alla data originale (non si perde l\'occorrenza)', async () => {
+  const t = await setup();
+  const p = await t.add({});                                                    // PAC mensile al 2, con tasca di destinazione
+  let s = (await C.updateBalances(t.s(), ctx(), [{ accountId: t.trd, balanceCents: 30000 }])).state;
+  const r = await C.completePlanned(s, ctx({ today: DUE }), { id: p, date: DUE }); s = r.state;
+  assert.equal(s.planned.find((x) => x.id === p).dueDate, '2026-08-02');
+  s = (await C.voidTransfer(s, ctx({ today: DUE }), r.result, 'errore')).state;
+  assert.equal(s.planned.find((x) => x.id === p).dueDate, DUE);                // di nuovo da eseguire il 2/7
+  assert.equal(snapshot(s).balances[t.pac], 0);
+  // se la data è stata cambiata a mano nel frattempo, non si tocca
+  const r2 = await C.completePlanned(s, ctx({ today: DUE }), { id: p, date: DUE }); s = r2.state;
+  s = (await C.updatePlanned(s, ctx(), p, { dueDate: '2026-09-02' })).state;
+  s = (await C.voidTransfer(s, ctx({ today: DUE }), r2.result, 'errore')).state;
+  assert.equal(s.planned.find((x) => x.id === p).dueDate, '2026-09-02');
+  assert.deepEqual(validateState(s), []);
+});
