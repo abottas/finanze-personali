@@ -18,7 +18,7 @@ import { checkPasswordStrength, MIN_PASSWORD_LENGTH } from '../crypto/vault.js';
 import { runIntegrityChecks } from '../core/integrity.js';
 import { estimateTaxes, grossForNet, estimateAnnual } from '../core/tax.js';
 import { aiExportJson } from '../core/export-ai.js';
-import { budgetStatus, countsInWeeklyBudget, budgetWeeksModel } from '../core/budget.js';
+import { budgetStatus, countsInWeeklyBudget, budgetWeeksModel, budgetPrevHold } from '../core/budget.js';
 import { situationCsv, statsCsv, forecastSummaryCsv, forecastDetailCsv } from '../core/reports.js';
 
 const ACC_TYPES = [['checking', 'Conto corrente'], ['savings', 'Risparmio'], ['cash', 'Contanti'], ['investment', 'Investimento (PAC) · non è liquidità'], ['other', 'Altro']];
@@ -53,14 +53,18 @@ export function createActions(api) {
   const budgetOn = () => !!st().settings.budget.fundId && st().settings.budget.weeklyCents > 0;   // budget finanziato: la spunta è esplicita
 
   // ───────────── Settimane del budget: scelta di una o più settimane (ripartizione) ─────────────
-  const weekChoices = (n = 8) => budgetWeeksModel(st(), app.today, n).weeks.filter((w) => w.weekStart >= budgetWeeksModel(st(), app.today, 0).current).slice(0, n);
+  // Settimane scegliibili: dalla corrente in poi; più la scorsa finché il suo avanzo è "in attesa" (spese di domenica registrate in ritardo).
+  const weekChoices = (n = 8) => {
+    const cur = budgetWeeksModel(st(), app.today, 0).current, hold = budgetPrevHold(st(), app.today);
+    return budgetWeeksModel(st(), app.today, n).weeks.filter((w) => w.weekStart >= cur || (hold.cents > 0 && w.weekStart === hold.week)).slice(0, n + 1);
+  };
   const weekLabel = (w) => `${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''} · restano ${formatEuro(w.remaining)}`;
   /** Selettore: una settimana (proposta: quella della data) oppure "Ripartisci" su più settimane con un importo ciascuna. */
   const weekPicker = (id, { parts = null, defaultWeek = null, visible = false } = {}) => {
     const ws = weekChoices(8);
     const sel = (parts && parts.length === 1 ? parts[0].week : defaultWeek) ?? ws[0]?.weekStart;
     return html`<div id="${id}" ${visible ? '' : raw('hidden')}>
-      <label class="field"><span>Da quale settimana</span><select name="bweek">${ws.map((w) => html`<option value="${w.weekStart}" ${w.weekStart === sel ? raw('selected') : ''}>${weekLabel(w)}</option>`)}</select><small class="hint">Di solito la settimana in corso, ma decidi tu: puoi anticiparla a una settimana futura.</small></label>
+      <label class="field"><span>Da quale settimana</span><select name="bweek" data-change="tx-bweek-touch">${ws.map((w) => html`<option value="${w.weekStart}" ${w.weekStart === sel ? raw('selected') : ''}>${weekLabel(w)}</option>`)}</select><small class="hint">Di solito la settimana in corso, ma decidi tu: puoi anticiparla a una settimana futura.</small></label>
       <label class="check"><input type="checkbox" name="bsplit" data-change="tx-split-toggle" ${parts && parts.length > 1 ? raw('checked') : ''}><span>Ripartisci su più settimane</span></label>
       <div class="split" ${parts && parts.length > 1 ? '' : raw('hidden')}>${ws.slice(0, 6).map((w, i) => html`<div class="field-row split-row"><div class="small">${formatDate(w.weekStart)} – ${formatDate(w.weekEnd)}${w.current ? ' · corrente' : ''}<br><span class="muted">restano ${formatEuro(w.remaining)}</span></div><input class="money sm" name="bw_${i}" data-week="${w.weekStart}" inputmode="decimal" placeholder="0,00" autocomplete="off" data-change="tx-split-toggle" data-live value="${parts && parts.length > 1 ? (parts.find((q) => q.week === w.weekStart) ? toInputValue(parts.find((q) => q.week === w.weekStart).cents) : '') : ''}"></div>`)}
         <div class="small" id="split-sum"></div></div></div>`;
@@ -111,7 +115,7 @@ export function createActions(api) {
       title: 'Nuovo movimento', submit: 'Registra', kind,
       body: html`${segmented('kind', [['expense', 'Uscita'], ['income', 'Entrata'], ['transfer', 'Trasferimento']], kind, 'kind')}
         ${moneyField('amount', 'Importo', pre.amount ?? null)}
-        ${field('date', 'Data', { type: 'date', value: app.today, attrs: `max="${app.today}" required` })}
+        ${field('date', 'Data', { type: 'date', value: app.today, attrs: `max="${app.today}" required data-change="tx-budget-hint"` })}
         ${select('account', 'Conto', first, first[0]?.[0], { cls: 'not-transfer', change: 'tx-budget-hint' })}
         <div class="only-transfer"><div class="field-row">${select('from', 'Da', accOptsAny(), pre.from ?? first[0]?.[0], { change: 'tx-transfer-wb' })}${select('to', 'A', accOptsAny(), pre.to ?? first[1]?.[0] ?? first[0]?.[0])}</div>
           <div class="note">Un trasferimento sposta denaro tra i tuoi conti: non è un'entrata né una spesa.</div>
@@ -1040,6 +1044,7 @@ export function createActions(api) {
       const sum = f.querySelector('#split-sum');
       if (sum && on) { const total = [...f.querySelectorAll('input[data-week]')].reduce((t, i) => t + (parseEuro(i.value) ?? 0), 0); const amt_ = parseEuro(f.elements.amount?.value ?? '') ?? parseEuro(f.elements.planAmountHint?.value ?? '') ?? null; sum.textContent = `Ripartito ${formatEuro(total)}${amt_ ? ` su ${formatEuro(amt_)}` : ''}`; }
     },
+    'tx-bweek-touch': (el) => { if (el.form) el.form.dataset.bwTouched = '1'; },
     'tx-wb-touch': (el) => { if (el.form) el.form.dataset.wbTouched = '1'; changes['tx-budget-hint']({ form: el.form }); },
     'tx-budget-hint': (el) => {
       const f = el.form; if (!f) return;
@@ -1052,6 +1057,9 @@ export function createActions(api) {
       row.hidden = false;
       const wkBox = f.querySelector('#wb-weeks, #pl-weeks-edit');
       if (wkBox) wkBox.hidden = !wb.checked;
+      // La settimana proposta segue la data della spesa (se scegli tu la settimana, non la cambio più).
+      const bw = f.elements.bweek, dv = f.elements.date?.value;
+      if (bw && dv && !f.dataset.bwTouched) { const w = weekStartD(dv, S.settings.weekStartsOn); if ([...bw.options].some((o) => o.value === w)) bw.value = w; }
       const acc = f.elements.account?.value, cat = (f.elements.catExpense ?? f.elements.cat)?.value;
       const fund = f.elements.fund?.value;
       const otherFund = !!fund && fund !== b.fundId;
