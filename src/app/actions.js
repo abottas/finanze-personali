@@ -845,6 +845,10 @@ export function createActions(api) {
       const r = await api.commit((s, c) => C.runBudgetFunding(s, c, { force: true }));
       api.toast(r.skipped === 'saldo_da_aggiornare' ? 'Aggiorna prima il saldo del conto spese' : r.funded > 0 ? `Riservati altri ${formatEuro(r.funded)}${r.shortfall > 0 ? ` · mancano ancora ${formatEuro(r.shortfall)}` : ''}` : r.shortfall > 0 ? `Nessun denaro libero: mancano ${formatEuro(r.shortfall)}` : 'Il budget è già finanziato');
     },
+    'budget-close-week': async () => {
+      const r = await api.commit((s, c) => C.closeBudgetWeek(s, c));
+      api.toast(r.released > 0 ? `Settimana chiusa · ${formatEuro(r.released)} tornati liberi` : 'Settimana chiusa');
+    },
     'planned-funding': () => {
       const pf = st().settings.plannedFunding;
       api.openSheet({

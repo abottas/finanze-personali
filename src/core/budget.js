@@ -148,7 +148,8 @@ export function budgetWeeksCoverage(state, today, n = 8) {
   if (!b.fundId || b.weeklyCents <= 0) return [];
   const m = budgetWeeksModel(state, today, n);
   if (!m.started) return [];
-  const { haveAcc, pool } = snapshotLite(state, b);
+  const { haveAcc: haveAll, pool } = snapshotLite(state, b);
+  const haveAcc = Math.max(0, haveAll - budgetPrevHold(state, today).cents);          // l'avanzo in attesa non copre la settimana nuova
   let cum = 0;
   const out = [];
   for (const w of m.weeks) {
@@ -192,7 +193,13 @@ export function budgetWeekLayout(state, today, weeksAhead = 12) {
     for (const w of weeks) { if (rem <= 0) break; if (w.left <= 0) continue; const c = Math.min(rem, w.left); put(acc, w, c); w.left -= c; rem -= c; }
     if (rem > 0) put(acc, null, rem);
   };
-  if ((by[b.accountId] ?? 0) > 0) fill(b.accountId, by[b.accountId]);
+  let accRes = Math.max(0, by[b.accountId] ?? 0);
+  const hold = budgetPrevHold(state, today);
+  if (hold.cents > 0) {                                                               // avanzo della settimana scorsa ancora in attesa di chiusura
+    (rows[b.accountId] ??= []).push({ week: hold.week, weekEnd: addDays(hold.week, 6), current: false, hold: true, cents: hold.cents, need: hold.cents, partial: false });
+    accRes -= hold.cents;
+  }
+  if (accRes > 0) fill(b.accountId, accRes);
   for (const [acc, c] of Object.entries(by).filter(([id, c]) => id !== b.accountId && c > 0).sort((x, y) => y[1] - x[1])) fill(acc, c);
   const left = Object.fromEntries(weeks.map((w) => [w.weekStart, w.left]));
   for (const list of Object.values(rows)) {
@@ -200,4 +207,23 @@ export function budgetWeekLayout(state, today, weeksAhead = 12) {
     list.sort((x, y) => (x.week == null ? 1 : y.week == null ? -1 : x.week < y.week ? -1 : 1));
   }
   return { rows, weeks: weeks.map((w) => ({ weekStart: w.weekStart, need: w.need, uncovered: w.left })) };
+}
+
+/**
+ * AVANZO DELLA SETTIMANA SCORSA "in attesa": a cavallo di due settimane le spese dell'ultimo giorno si registrano spesso dopo la mezzanotte.
+ * Finché non chiudi la settimana (o non finanzi la nuova), ciò che resta riservato sul conto spese per la settimana PRECEDENTE
+ * (al massimo il suo budget non ancora speso) è "in attesa": non conta per la settimana nuova e può ancora essere consumato dalle spese di quella data.
+ */
+export function budgetPrevHold(state, today) {
+  const b = state.settings.budget;
+  const none = { week: null, cents: 0 };
+  if (!b.fundId || !b.accountId || b.weeklyCents <= 0) return none;
+  const m = budgetWeeksModel(state, today, 0);
+  if (!m.started) return none;
+  const prev = addDays(m.current, -7);
+  if (b.closedWeek && b.closedWeek >= prev) return { week: prev, cents: 0 };
+  const w = m.weeks.find((x) => x.weekStart === prev);
+  if (!w) return none;
+  const { haveAcc } = snapshotLite(state, b);
+  return { week: prev, cents: Math.max(0, Math.min(haveAcc, w.need)) };
 }

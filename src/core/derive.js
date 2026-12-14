@@ -1,4 +1,4 @@
-import { budgetFundLevel } from './budget.js';
+import { budgetFundLevel, budgetPrevHold } from './budget.js';
 // Tutto ciò che è "derivato" nasce qui, mai memorizzato:
 //   saldo conto   = saldo iniziale + movimenti effettivi + trasferimenti
 //   fondo         = assegnato (allocazioni) − speso (uscite collegate al fondo)
@@ -81,7 +81,7 @@ export function pendingTransfers(state, snap, today = null) {
     // Budget con settimane riservate su altri conti: da spostare sul conto spese è SOLO ciò che serve alla settimana corrente;
     // le settimane future restano dove sono (nessun bonifico da fare finché non scattano).
     let need = Infinity;
-    if (f.id === b.fundId && today) need = Math.max(0, budgetFundLevel(state, today) - (snap.funds[f.id].byAccount[f.accountId] ?? 0));
+    if (f.id === b.fundId && today) need = Math.max(0, budgetFundLevel(state, today) - Math.max(0, (snap.funds[f.id].byAccount[f.accountId] ?? 0) - budgetPrevHold(state, today).cents));
     for (const [acc, cents] of entries) {
       if (acc === f.accountId || cents <= 0) continue;
       const c = Math.min(cents, need);

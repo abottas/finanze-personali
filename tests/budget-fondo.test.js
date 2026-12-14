@@ -330,14 +330,15 @@ test('apertura dell\'app (releaseOnly): non riserva nulla dal libero; "Finanzia 
   const manual = await run(s, W1, { force: true });
   assert.equal(manual.result.funded, 22000); assert.equal(snapshot(manual.state).freeByAccount[rev], free - 22000);
 });
-test('apertura (releaseOnly): l\'avanzo non riportato torna comunque libero, ma non si riserva nulla di nuovo', async () => {
+test('apertura (releaseOnly): l\'avanzo resta IN ATTESA finché non chiudi la settimana', async () => {
   let { s, rev, fund: f } = await setup({ cash: 50000 });
-  s = (await C.updateBudget(s, ctx(), { carryOver: false })).state;
   s = (await run(s, W1, { force: true })).state; s = await spend(s, rev, 6000, W1);
   const out = await C.runBudgetFunding(s, at(W2), { releaseOnly: true });
-  assert.equal(out.result.released, 16000);                                         // l'avanzo torna libero
-  assert.equal(snapshot(out.state).funds[f].available, 0);                          // ma la settimana nuova NON si finanzia da sola
-  assert.equal(out.state.settings.budget.lastFundedWeek, W2);                       // e la settimana risulta controllata: un secondo giro non rilascia altro
-  const again = await C.runBudgetFunding(out.state, at(W2), { releaseOnly: true });
-  assert.equal(again.result.released, 0);
+  assert.equal(out.result.released, 0);                                             // niente spostamenti automatici
+  assert.equal(snapshot(out.state).funds[f].available, 16000);                      // l'avanzo resta riservato
+  const closed = await C.closeBudgetWeek(out.state, at(W2));
+  assert.equal(closed.result.released, 16000);
+  assert.equal(snapshot(closed.state).funds[f].available, 0);
+  const again = await C.closeBudgetWeek(closed.state, at(W2));
+  assert.equal(again.result.released, 0);                                           // chiudere due volte non rilascia altro
 });

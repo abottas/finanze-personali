@@ -8,6 +8,7 @@ import { monthlySeries, categoryBreakdown, investedTotal } from '../core/analyti
 import { estimateTaxes, taxLedger } from '../core/tax.js';
 import { monthlyPace } from '../core/allocation.js';
 import { BANKS } from '../core/palette.js';
+import { budgetPrevHold } from '../core/budget.js';
 import { snapshot, fundNeed, pendingTransfers, reserveProgress, fundProgress, childFunds } from '../core/derive.js';
 import { budgetStatus, countsInWeeklyBudget, budgetWeeksCoverage, budgetWeekLayout } from '../core/budget.js';
 import { forecast, expandPlanned } from '../core/forecast.js';
@@ -197,7 +198,7 @@ export function viewOverview(app) {
 
     <section class="card">
       <h2>Budget della settimana <button class="link-btn small" data-nav="budget">Gestisci</button></h2>
-      ${bs.baseCents <= 0 ? html`${empty('Budget non impostato', 'Imposta un importo settimanale in Impostazioni → Budget e accantonamenti.')}<button class="btn block" data-nav="settings/budget">Imposta budget</button>` : !bs.started ? html`<div class="muted">Il budget partirà il ${formatDate(st.settings.budget.startDate)}.</div>` : html`
+      ${bs.baseCents <= 0 ? html`${empty('Budget non impostato', 'Imposta un importo settimanale in Impostazioni → Budget e accantonamenti.')}<button class="btn block" data-nav="settings/budget">Imposta budget</button>` : !bs.started ? html`<div class="muted">Il budget partirà il ${formatDate(st.settings.budget.startDate)}.</div>` : html`${holdCard(st, app.today)}
         <div class="row between"><div><div class="small muted">Residuo (${formatDate(bs.weekStart)} – ${formatDate(bs.weekEnd)})</div><div class="num" data-big>${amt(bs.remainingCents, { tone: true })}</div></div>
         <div class="r small muted">Speso ${amt(bs.spentCents)}${bs.plannedCents ? html`<br>Programmato ${amt(bs.plannedCents)}` : ''}<br>su ${amt(bs.baseCents - bs.givenUpCents)}${bs.givenUpCents ? html`<br>(ridotto di ${amt(bs.givenUpCents)})` : ''}</div></div>
         <div class="bar-wrap">${bar(pctOf(bs.spentCents + bs.plannedCents, Math.max(1, bs.baseCents - bs.givenUpCents)), bs.remainingCents < 0 ? 'neg' : bs.remainingCents < (bs.baseCents - bs.givenUpCents) * 0.2 ? 'warn' : 'pos')}</div>
@@ -467,6 +468,13 @@ function settingsAccounts(app, back) {
 }
 
 /** Pagina Budget: tutto il budget settimanale in un posto solo (si apre con un tocco dalla Panoramica). */
+/** Avanzo della settimana scorsa: resta in attesa finché non chiudi la settimana (così le spese di domenica registrate in ritardo contano ancora). */
+export function holdCard(st, today) {
+  const h = budgetPrevHold(st, today);
+  if (!(h.cents > 0)) return '';
+  return html`<div class="note mt8"><b>Avanzo in attesa: ${amt(h.cents)}</b> (settimana del ${formatDate(h.week)}). L'app non lo sposta da sola: registra prima le spese che mancano, poi chiudi la settimana per renderlo libero.
+    <div class="spacer10"></div><button class="btn block" data-action="budget-close-week">Chiudi la settimana scorsa</button></div>`;
+}
 export function viewBudget(app) {
   const st = app.state, b = st.settings.budget;
   return html`<div class="screen"><button class="back" data-nav="overview">${I.back}Panoramica</button>${topbar('Budget', 'settimana per settimana')}
@@ -481,7 +489,7 @@ export function viewBudget(app) {
       ${b.fundId ? html`<p class="small mt0">Ogni settimana l'app <b>riserva</b> il budget dal denaro libero del conto spese <b>${st.accounts.find((a) => a.id === b.accountId)?.name}</b>: i soldi restano sul conto ma non sono più "liberi". Non prende <b>mai</b> denaro da altri conti da sola: le settimane in anticipo le riservi tu. Le spese del budget consumano il fondo. Ogni settimana è <b>indipendente</b>: l'avanzo torna libero e uno sforo non pesa sulla settimana dopo. Mai oltre il denaro libero: se non basta, ti dice quanto manca.</p>
         <div class="kv mt8"><span class="k">Conto spese (settimana corrente)</span><span>${st.accounts.find((a) => a.id === b.accountId)?.name ?? '—'} <button class="link-btn small" data-action="budget-account">Cambia</button></span>
       </div>
-        ${weeksCalendar(st, app.today)}
+        ${holdCard(st, app.today)}${weeksCalendar(st, app.today)}
         <div class="btn-row"><button class="btn primary" data-action="budget-fund-now">Finanzia la settimana</button><button class="btn" data-action="budget-advance">Riserva settimane in anticipo</button></div>
         <div class="spacer10"></div><button class="btn block" data-action="fund" data-id="${b.fundId}">Rilascia dal budget · storico</button>
         <div class="spacer10"></div><button class="btn danger block" data-action="budget-fund-off">Disattiva</button>`

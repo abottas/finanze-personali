@@ -3,7 +3,7 @@
 // Le previsioni non toccano mai i saldi reali: sono calcolate al volo, mai memorizzate.
 import { snapshot } from './derive.js';
 import { addDays, addMonths, diffDays, daysInMonth } from './dates.js';
-import { budgetStatus, budgetWeeksModel } from './budget.js';
+import { budgetStatus, budgetWeeksModel, budgetPrevHold } from './budget.js';
 import { mulBp, mulRatio } from './money.js';
 import { suggestedSetAside } from './tax.js';
 
@@ -43,7 +43,7 @@ export function forecast(state, today, days = state.settings.forecastDays) {
   // non pesa di nuovo sul libero: pesa solo la parte non ancora finanziata. Sul totale (cassa) esce comunque per intero.
   const bs = budgetStatus(state, today);
   if (bs.baseCents > 0) {
-    const bf = state.settings.budget.fundId ? snap.funds[state.settings.budget.fundId]?.available ?? 0 : 0;
+    const bf = state.settings.budget.fundId ? Math.max(0, (snap.funds[state.settings.budget.fundId]?.available ?? 0) - budgetPrevHold(state, today).cents) : 0;   // l'avanzo in attesa non copre la settimana nuova
     const weeks = budgetWeeksModel(state, today, Math.ceil(days / 7) + 1).weeks;
     const needAt = (w) => weeks.find((x) => x.weekStart === w)?.need ?? Math.max(0, bs.baseCents);
     const curNeed = bs.needCents;

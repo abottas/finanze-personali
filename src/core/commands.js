@@ -11,7 +11,7 @@ import { COLOR_KEYS, BANKS } from './palette.js';
 import { snapshot, balanceOf } from './derive.js';
 import { validateState } from './validate.js';
 import { appendAudit } from './audit.js';
-import { budgetFundLevel, budgetStatus, countsInWeeklyBudget, checkBudgetParts, budgetWeeksModel } from './budget.js';
+import { budgetFundLevel, budgetStatus, countsInWeeklyBudget, checkBudgetParts, budgetWeeksModel, budgetPrevHold } from './budget.js';
 import { validateProfile } from './profile.js';
 
 async function mutate(state, ctx, fn) {
@@ -153,7 +153,8 @@ function linkBudget(s, ctx, t, log) {
   const split = Array.isArray(t.budgetParts) && t.budgetParts.length > 0;
   const reserveAt = (accountId) => snapshot(s).funds[fund.id].byAccount[accountId] ?? 0;
   if (!split) {
-    if (t.date < curWeek) return;
+    // Le spese dell'ULTIMA settimana (registrate dopo la mezzanotte) consumano ancora l'avanzo in attesa di quella settimana.
+    if (t.date < curWeek && !(budgetPrevHold(s, ctx.today).cents > 0 && weekStart(t.date, s.settings.weekStartsOn) === addDays(curWeek, -7))) return;
     const avail = reserveAt(b.accountId);
     if (t.accountId !== b.accountId) {
       // Spesa di un ALTRO conto segnata come "budget settimanale": il fondo non può pagarla (il denaro esce da un altro conto),
@@ -195,6 +196,23 @@ function linkBudget(s, ctx, t, log) {
   }
   const list = Object.entries(released).map(([accountId, cents]) => ({ accountId, cents }));
   if (list.length) t.budgetReleased = list;
+}
+/** Chiude la settimana scorsa: l'avanzo ancora riservato sul conto spese torna libero. Da fare quando hai registrato anche le ultime spese. */
+export function closeBudgetWeek(state, ctx) {
+  return mutate(state, ctx, (s, log) => {
+    const b = s.settings.budget;
+    req(b.fundId && b.accountId, 'non_attivo', 'Il budget non è finanziato');
+    const hold = budgetPrevHold(s, ctx.today);
+    req(hold.week, 'nessuna_settimana', 'Non c\'è una settimana da chiudere');
+    const bb = copy(b);
+    b.closedWeek = hold.week;
+    if (hold.cents > 0) {
+      const al = pushAllocation(s, ctx, b.fundId, -hold.cents, 'release', 'Budget: avanzo della settimana scorsa tornato libero', null, b.accountId);
+      log('release', 'allocation', al.id, null, al, `Avanzo della settimana del ${hold.week} rilasciato: ${formatEuro(hold.cents)}`);
+    }
+    log('update', 'budget', 'budget', bb, copy(b), `Settimana del ${hold.week} chiusa`);
+    return { released: hold.cents, week: hold.week };
+  });
 }
 /** Corregge A QUALE settimana si riferisce un "Rilascia" fatto a mano sul fondo budget (importo e denaro non cambiano). Tracciato nel registro. */
 export function setBudgetReleaseWeek(state, ctx, allocationId, week) {
@@ -1115,16 +1133,16 @@ export function runBudgetFunding(state, ctx, { force = false, releaseOnly = fals
     const snap = snapshot(s);
     const by = snap.funds[f.id].byAccount;
     let haveAcc = by[acc.id] ?? 0;
-    // Nuova settimana e riporto spento: l'avanzo della settimana scorsa torna LIBERO (non si somma alla settimana nuova).
-    if (!b.lastFundedWeek || b.lastFundedWeek < wk) {
-      if (haveAcc > 0) {                                          // settimane indipendenti: nessun riporto, l'avanzo torna libero
-        const rel = Math.min(haveAcc, Math.max(0, bs.prevWeekRemainingCents));
-        if (rel > 0) {
-          const al = pushAllocation(s, ctx, f.id, -rel, 'release', 'Budget: avanzo della settimana scorsa tornato libero', null, acc.id);
-          log('release', 'allocation', al.id, null, al, `Avanzo della settimana scorsa rilasciato: ${formatEuro(rel)} su ${acc.name}`);
-          haveAcc -= rel; by[acc.id] = haveAcc; snap.freeByAccount[acc.id] += rel; res.released += rel;
-        }
-      }
+    // Avanzo della settimana scorsa "in attesa": lo si libera solo quando lo decidi tu ("Chiudi la settimana" / "Finanzia la settimana"),
+    // non all'apertura dell'app, così le spese dell'ultimo giorno registrate dopo la mezzanotte contano ancora su quella settimana.
+    const hold = budgetPrevHold(s, ctx.today);
+    if (hold.cents > 0) {
+      if (!releaseOnly) {
+        const al = pushAllocation(s, ctx, f.id, -hold.cents, 'release', 'Budget: avanzo della settimana scorsa tornato libero', null, acc.id);
+        log('release', 'allocation', al.id, null, al, `Avanzo della settimana scorsa rilasciato: ${formatEuro(hold.cents)} su ${acc.name}`);
+        const bb0 = copy(b); b.closedWeek = hold.week; log('update', 'budget', 'budget', bb0, copy(b), `Settimana del ${hold.week} chiusa`);
+        haveAcc -= hold.cents; by[acc.id] = haveAcc; snap.freeByAccount[acc.id] += hold.cents; res.released += hold.cents;
+      } else haveAcc -= hold.cents;                                // in attesa: non conta per la settimana nuova
     }
     const pool = Object.entries(by).filter(([id, c]) => id !== acc.id && c > 0).reduce((t, [, c]) => t + c, 0);   // settimane già riservate su altri conti
     res.level = cur; res.pool = pool;
@@ -1188,7 +1206,7 @@ export function fundAdvanceWeeks(state, ctx, { weeks, accountId }) {
     // Si estende la copertura di N settimane in più, IN ORDINE, ciascuna col suo importo (base − riduzioni − già speso).
     const m = budgetWeeksModel(s, ctx.today, 40);
     const by = snapshot(s).funds[b.fundId].byAccount;
-    const R = Object.values(by).reduce((t, c) => t + Math.max(0, c), 0);
+    const R = Math.max(0, Object.values(by).reduce((t, c) => t + Math.max(0, c), 0) - budgetPrevHold(s, ctx.today).cents);
     let cum = 0, lastFunded = -1;
     const wk = m.weeks.filter((w) => w.weekStart >= m.current);
     wk.forEach((w, i) => { cum += w.need; if (R >= cum) lastFunded = i; });
