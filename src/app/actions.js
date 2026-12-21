@@ -98,7 +98,7 @@ export function createActions(api) {
         ${labeled('Icona (se non usi un logo)', emojiPicker('emoji', a?.emoji ?? '', { allowNone: true }))}
         <div class="field"><span>Logo</span><div class="logo-row">${a ? accountTile(a, 'lg') : tile({ icon: '🏦', color: 'gray', size: 'lg' })}<input type="file" name="logoFile" accept="image/*" data-change="logo-pick"></div>
           <input type="hidden" name="logoData" value="">${a?.logo ? html`<label class="check"><input type="checkbox" name="removeLogo"><span>Rimuovi il logo attuale</span></label>` : ''}<small class="hint">L'immagine viene ridotta e salvata cifrata nell'archivio: non esce dal telefono.</small></div>
-        ${a && !a.archived ? html`<button type="button" class="btn danger block" data-action="archive-account" data-id="${a.id}">Archivia conto</button>` : ''}`,
+        ${a && !a.archived ? html`<button type="button" class="btn danger block" data-action="archive-account" data-id="${a.id}">Archivia conto</button>` : ''}${a?.archived ? html`<button type="button" class="btn primary block" data-action="unarchive-account" data-id="${a.id}">Riattiva conto</button>` : ''}`,
       onSubmit: async (v) => {
         const look = { bank: v.bank || null, color: v.color || null, emoji: v.emoji || null, role: v.role || null };
         const logo = v.removeLogo ? null : v.logoData ? v.logoData : undefined;
@@ -731,6 +731,7 @@ export function createActions(api) {
     'new-account': () => accountSheet(),
     'edit-account': (el) => accountSheet(byId('accounts', el.dataset.id)),
     'archive-account': (el) => confirmSheet({ title: 'Archivia conto', text: 'Il conto resta nello storico ma non sarà più selezionabile. Possibile solo con saldo zero.', label: 'Archivia', run: async () => { await api.commit((s, c) => C.archiveAccount(s, c, el.dataset.id)); } }),
+    'unarchive-account': async (el) => { await api.commit((s, c) => C.unarchiveAccount(s, c, el.dataset.id)); api.toast('Conto riattivato'); },
     'new-tx': () => txSheet(),
     tx: (el) => txDetail(el.dataset.id),
     'edit-tx': (el) => txEdit(el.dataset.id),

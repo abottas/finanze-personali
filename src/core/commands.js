@@ -75,6 +75,16 @@ export function archiveAccount(state, ctx, id) {
     log('archive', 'account', id, before, copy(a));
   });
 }
+/** Riattiva un conto archiviato (tracciato nel registro). */
+export function unarchiveAccount(state, ctx, id) {
+  return mutate(state, ctx, (s, log) => {
+    const a = find(s.accounts, id, 'Conto');
+    req(a.archived, 'non_archiviato', 'Il conto non è archiviato');
+    const before = copy(a);
+    a.archived = false;
+    log('unarchive', 'account', id, before, copy(a), 'Conto riattivato');
+  });
+}
 
 // ─────────────────────────── Movimenti ───────────────────────────
 function checkTxFields(s, ctx, t, snapExcludingId = null) {
