@@ -42,3 +42,16 @@ test('fondo: "non serve il bonifico" cambia solo il conto di destinazione', asyn
   assert.equal(snapshot(s).balances[A], 100000);                                    // nessun denaro mosso
   assert.deepEqual(validateState(s), []);
 });
+
+test('spesa futura senza fondo: non tocca saldi né libero; "Pagato" la registra sul conto scelto', async () => {
+  const { snapshot } = await import('../src/core/derive.js');
+  let s = createEmptyState(ctx());
+  const mk = async (n, c) => { const r = await C.addAccount(s, ctx(), { name: n, openingCents: c, openingDate: '2026-01-01' }); s = r.state; return r.result; };
+  const A = await mk('A', 100000), B = await mk('B', 50000);
+  const p = await C.addPlanned(s, ctx(), { name: 'Barbiere', kind: 'purchase', cents: 1800, dueDate: '2099-01-10', accountId: A, fundMode: 'none' }); s = p.state;
+  assert.equal(s.funds.length, 0);                                                  // nessun fondo creato
+  assert.equal(snapshot(s).balances[A], 100000); assert.equal(snapshot(s).freeByAccount[A], 100000);
+  s = (await C.completePlanned(s, ctx(), { id: p.result, date: ctx().today, cents: 1700, accountId: B })).state;   // pagata da un altro conto, importo diverso
+  assert.equal(snapshot(s).balances[B], 50000 - 1700); assert.equal(snapshot(s).balances[A], 100000);
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+});

@@ -47,6 +47,18 @@ await page.waitForSelector('.sheet', { state: 'detached' });
 const list = await page.textContent('.screen');
 assert.match(list, /Cena <b>test<\/b>/); // l'HTML inserito viene mostrato come testo, non interpretato
 assert.equal(await page.locator('.screen b:has-text("test")').count(), 0);
+step('spesa futura: compare in Movimenti → Future e non tocca i saldi');
+await page.click('.tab[data-nav=overview]'); const preFut = await page.textContent('.hero .big');
+await page.click('.tab[data-nav=moves]'); await page.click('.fab'); await page.waitForSelector('.sheet');
+const fut = new Date(); fut.setDate(fut.getDate() + 20);
+await page.fill('input[name=amount]', '18,00'); await page.fill('input[name=note]', 'Barbiere futuro');
+await page.fill('input[name=date]', fut.toISOString().slice(0, 10));
+await page.click('.sheet button[type=submit]'); await page.waitForSelector('.sheet', { state: 'detached' });
+await page.click('.chip:has-text("Future")'); await page.waitForTimeout(300);
+assert.match(await page.textContent('.screen'), /Barbiere futuro/);
+assert.ok(await page.locator('button:has-text("Pagato")').count() >= 1);
+await page.click('.tab[data-nav=overview]'); assert.equal(await page.textContent('.hero .big'), preFut);
+await page.click('.tab[data-nav=moves]'); await page.click('.chip:has-text("Tutti")');
 step('trasferimento: non cambia il saldo totale');
 const total = async () => page.textContent('.hero .big');
 await page.click('.tab[data-nav=overview]'); const before = await total();

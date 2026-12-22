@@ -252,6 +252,7 @@ export function viewMoves(app) {
     ...st.transfers.map((t) => ({ type: 'tr', date: t.date, at: t.createdAt, t })),
   ];
   rows = rows.filter((r) => (ui.showVoid ? true : r.t.status === 'posted'));
+  if (ui.moveFilter === 'future') return viewFutureMoves(app);
   if (ui.moveFilter === 'in') rows = rows.filter((r) => r.type === 'tx' && r.t.cents > 0);
   if (ui.moveFilter === 'out') rows = rows.filter((r) => r.type === 'tx' && r.t.cents < 0);
   if (ui.moveFilter === 'tr') rows = rows.filter((r) => r.type === 'tr');
@@ -263,13 +264,35 @@ export function viewMoves(app) {
   const chip = (id, label, key = 'moveFilter') => html`<button class="chip" data-action="set-filter" data-key="${key}" data-v="${id}" aria-pressed="${(ui[key] ?? '') === id}">${label}</button>`;
   return html`<div class="screen">
     ${topbar('Movimenti', `${rows.length} ${rows.length === 1 ? 'movimento' : 'movimenti'}`)}
-    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}
+    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}${chip('future', 'Future')}
       ${st.accounts.filter((a) => !a.archived).map((a) => html`<button class="chip" data-action="set-filter" data-key="moveAccount" data-v="${ui.moveAccount === a.id ? '' : a.id}" aria-pressed="${ui.moveAccount === a.id}">${a.name.replace(/ \(demo\)/, '')}</button>`)}
       <button class="chip" data-action="toggle-void" aria-pressed="${!!ui.showVoid}">Annullati</button></div>
     ${st.accounts.length === 0 ? html`<div class="card">${empty('Aggiungi prima un conto', 'I movimenti si registrano sui conti.')}<button class="btn primary block" data-action="new-account">Nuovo conto</button></div>` : groups.length === 0 ? html`<div class="card">${empty('Nessun movimento')}</div>` : groups.map((g) => html`
       <div class="day"><span>${formatDateLong(g.date)}</span>${dayTotal(g.rows) ? html`<span class="num day-total">Spese ${formatEuro(-dayTotal(g.rows))}</span>` : ''}</div>
       <div class="card"><ul class="list">${g.rows.map((r) => r.type === 'tx' ? txRow(r.t, cat, accs, funds, st) : trRow(r.t, accs))}</ul></div>`)}
     ${rows.length > shown.length ? html`<button class="btn block" data-action="more-moves">Mostra altri</button>` : ''}
+    ${st.accounts.length ? html`<button class="fab" data-action="new-tx" aria-label="Nuovo movimento">${I.plus}</button>` : ''}
+  </div>`;
+}
+/** Spese future: le voci programmate ancora da pagare, in ordine di data. "Pagato" apre la conferma (conto, importo e data modificabili). */
+function viewFutureMoves(app) {
+  const st = app.state, today = app.today, ui = app.ui;
+  const items = st.planned.filter((p) => p.status === 'planned' && p.kind !== 'investment').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
+  const chip = (id, label) => html`<button class="chip" data-action="set-filter" data-key="moveFilter" data-v="${id}" aria-pressed="${(ui.moveFilter ?? '') === id}">${label}</button>`;
+  const total = items.reduce((t, p) => t + p.cents, 0);
+  return html`<div class="screen">
+    ${topbar('Movimenti', `${items.length} ${items.length === 1 ? 'spesa futura' : 'spese future'}`)}
+    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}${chip('future', 'Future')}</div>
+    ${items.length === 0 ? html`<div class="card">${empty('Nessuna spesa futura', 'Nel nuovo movimento scegli una data futura: la trovi qui e, alla scadenza, ti chiede di confermarla.')}</div>` : html`
+      <div class="small muted">Totale ancora da pagare: <b class="num">${formatEuro(total)}</b> · non incide sui saldi finché non le segni pagate.</div>
+      <div class="card"><ul class="list">${items.map((p) => {
+        const cat = st.categories.find((c) => c.id === p.categoryId);
+        const acc = st.accounts.find((a) => a.id === p.accountId)?.name ?? '';
+        return html`<li class="item"><button class="grow row left" data-action="planned" data-id="${p.id}">
+          <span class="tile col-${p.dueDate < today ? 'red' : cat?.color ?? 'gray'}">${KIND_ICON[p.kind]}</span>
+          <div class="grow"><div class="t ellipsis">${p.name}</div><div class="s small muted">${formatDate(p.dueDate, { year: true })}${p.dueDate < today ? ' · scaduta' : ''} · ${acc}${p.weeklyBudget ? ' · budget sett.' : ''}${p.recurrence !== 'none' ? ' · ' + RECUR_LABEL[p.recurrence] : ''}</div></div>
+          <div class="r num">${amt(-p.cents)}</div></button><button class="btn sm primary inline" data-action="complete-planned" data-id="${p.id}">Pagato</button></li>`;
+      })}</ul></div>`}
     ${st.accounts.length ? html`<button class="fab" data-action="new-tx" aria-label="Nuovo movimento">${I.plus}</button>` : ''}
   </div>`;
 }

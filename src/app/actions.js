@@ -125,7 +125,7 @@ export function createActions(api) {
       title: 'Nuovo movimento', submit: 'Registra', kind,
       body: html`${segmented('kind', [['expense', 'Uscita'], ['income', 'Entrata'], ['transfer', 'Trasferimento']], kind, 'kind')}
         ${moneyField('amount', 'Importo', pre.amount ?? null)}
-        ${field('date', 'Data', { type: 'date', value: app.today, attrs: `max="${app.today}" required data-change="tx-budget-hint"` })}
+        ${field('date', 'Data', { type: 'date', value: app.today, attrs: 'required data-change="tx-budget-hint"', hint: 'Una data futura crea una spesa programmata: non tocca i saldi finché non la segni pagata.' })}
         ${select('account', 'Conto', first, first[0]?.[0], { cls: 'not-transfer', change: 'tx-budget-hint' })}
         <div class="only-transfer"><div class="field-row">${select('from', 'Da', accOptsAny(), pre.from ?? first[0]?.[0], { change: 'tx-transfer-wb' })}${select('to', 'A', accOptsAny(), pre.to ?? first[1]?.[0] ?? first[0]?.[0])}</div>
           <div class="note">Un trasferimento sposta denaro tra i tuoi conti: non è un'entrata né una spesa.</div>
@@ -142,6 +142,16 @@ export function createActions(api) {
         <div class="only-transfer">${field('note2', 'Nota')}</div>`,
       onSubmit: async (v, form) => {
         const cents = money(v.amount);
+        if (v.date > app.today) {                                                       // data futura → spesa programmata (nessun saldo cambia)
+          if (v.kind !== 'expense') throw new AppError('data_futura', 'Una data futura vale solo per le uscite. Per un incasso atteso usa Incassi.');
+          const wk = weekStartD(v.date, st().settings.weekStartsOn), sel = form.elements.bweek;
+          const wb = v.wb === 'on' && budgetOn();
+          const parts = wb && (v.bsplit === 'on' || (sel && [...sel.options].some((o) => o.value === wk))) ? readWeekParts(v, form, cents, v.date) : null;
+          const cat = st().categories.find((c) => c.id === v.catExpense);
+          await api.commit((s, c) => C.addPlanned(s, c, { name: (v.note || cat?.name || 'Spesa programmata').slice(0, 80), kind: 'purchase', cents, dueDate: v.date, accountId: v.account, fundMode: 'none', categoryId: v.catExpense, weeklyBudget: wb, budgetParts: parts }));
+          api.toast('Spesa programmata: la trovi in Movimenti → Future');
+          return;
+        }
         if (v.kind === 'transfer') {
           await api.commit((s, c) => C.addTransfer(s, c, { fromAccountId: v.from, toAccountId: v.to, cents, date: v.date, note: v.note2, purpose: v.purpose || null, weeklyBudget: v.twb === 'on' && budgetOn() && v.from === st().settings.budget.accountId }));
         } else {
