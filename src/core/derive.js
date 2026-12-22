@@ -76,7 +76,7 @@ export function pendingTransfers(state, snap, today = null) {
   const out = [];
   const b = state.settings.budget;
   for (const f of state.funds) {
-    if (f.archived) continue;
+    if (f.archived || f.noTransfer) continue;           // "Non serve il bonifico": il fondo resta sui conti dove sono le riserve
     const entries = Object.entries(snap.funds[f.id].byAccount);
     // Budget con settimane riservate su altri conti: da spostare sul conto spese è SOLO ciò che serve alla settimana corrente;
     // le settimane future restano dove sono (nessun bonifico da fare finché non scattano).

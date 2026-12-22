@@ -30,16 +30,20 @@ test('elimina un conto creato per errore; se usato, no', async () => {
   assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
   assert.ok(s.audit.some((e) => e.action === 'delete' && e.entity === 'account'));
 });
-test('fondo: "non serve il bonifico" cambia solo il conto di destinazione', async () => {
+test('fondo: "non serve il bonifico" non muove denaro e non chiede più bonifici', async () => {
   let s = createEmptyState(ctx());
   const mk = async (n, c) => { const r = await C.addAccount(s, ctx(), { name: n, openingCents: c, openingDate: '2026-01-01' }); s = r.state; return r.result; };
-  const A = await mk('A', 100000), B = await mk('B', 0);
+  const A = await mk('A', 100000), B = await mk('B', 50000);
   const f = await C.addFund(s, ctx(), { name: 'Viaggio', kind: 'goal', accountId: B, goal: { targetCents: 70000, priority: 1 } }); s = f.state;
   s = (await C.assignToFund(s, ctx(), f.result, 70000, '', A)).state;
-  s = (await C.setFundAccount(s, ctx(), f.result, A)).state;
+  s = (await C.setFundNoTransfer(s, ctx(), f.result, true)).state;
   const { snapshot, pendingTransfers } = await import('../src/core/derive.js');
   assert.deepEqual(pendingTransfers(s, snapshot(s)), []);
   assert.equal(snapshot(s).balances[A], 100000);                                    // nessun denaro mosso
+  s = (await C.assignToFund(s, ctx(), f.result, 100, '', B)).state;                  // riserva anche sul conto di destinazione: nessun ping-pong
+  assert.deepEqual(pendingTransfers(s, snapshot(s)), []);
+  s = (await C.setFundNoTransfer(s, ctx(), f.result, false)).state;
+  assert.equal(pendingTransfers(s, snapshot(s)).length, 1);                           // riattivando, il bonifico torna
   assert.deepEqual(validateState(s), []);
 });
 

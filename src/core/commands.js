@@ -622,6 +622,16 @@ export function setFundAccount(state, ctx, id, accountId) {
     log('update', 'fund', id, before, copy(f), `Destinazione del fondo spostata su ${to.name} (nessun denaro mosso)`);
   });
 }
+/** "Non serve il bonifico": il fondo può restare spalmato su più conti (le riserve sono virtuali). Non si muove denaro e l'app non propone più bonifici per questo fondo. */
+export function setFundNoTransfer(state, ctx, id, on) {
+  return mutate(state, ctx, (s, log) => {
+    const f = find(s.funds, id, 'Fondo');
+    req(f.id !== s.settings.budget.fundId, 'fondo_budget', 'Per il budget usa "Cambia" conto spese');
+    const before = copy(f);
+    f.noTransfer = !!on;
+    log('update', 'fund', id, before, copy(f), on ? 'Bonifici non richiesti: il fondo resta sui conti dove sono le riserve' : 'Bonifici di nuovo richiesti per questo fondo');
+  });
+}
 export function relocateFund(state, ctx, id, newAccountId, { onlyFrom = null } = {}) {
   return mutate(state, ctx, (s, log) => {
     const f = find(s.funds, id, 'Fondo');
