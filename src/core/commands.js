@@ -75,6 +75,33 @@ export function archiveAccount(state, ctx, id) {
     log('archive', 'account', id, before, copy(a));
   });
 }
+/** Elimina un conto creato per errore. Solo se non ha movimenti validi, fondi, riserve, scadenze o incassi collegati: altrimenti si archivia.
+ *  I movimenti già ANNULLATI che lo riguardano vengono tolti con lui; ogni rimozione resta nel registro. */
+export function deleteAccount(state, ctx, id) {
+  return mutate(state, ctx, (s, log) => {
+    const a = find(s.accounts, id, 'Conto');
+    const b = s.settings.budget;
+    req(b.accountId !== id && b.sourceAccountId !== id, 'conto_budget', 'È il conto del budget settimanale: cambialo prima in Budget');
+    const live = (arr, f) => arr.filter(f).length;
+    const blockers = [
+      [live(s.transactions, (t) => t.accountId === id && t.status === 'posted'), 'movimenti'],
+      [live(s.transfers, (t) => (t.fromAccountId === id || t.toAccountId === id) && t.status === 'posted'), 'trasferimenti'],
+      [live(s.funds, (f) => f.accountId === id), 'fondi'],
+      [live(s.allocations, (x) => x.accountId === id), 'riserve'],
+      [live(s.planned, (p) => (p.accountId === id || p.toAccountId === id) && p.status === 'planned'), 'scadenze'],
+      [live(s.receivables, (r) => r.accountId === id), 'incassi'],
+      [live(s.invoiceTemplates, (t) => t.accountId === id), 'fatture ricorrenti'],
+    ].filter(([n]) => n > 0);
+    req(!blockers.length, 'conto_usato', `Il conto ha ancora ${blockers.map(([n, w]) => `${n} ${w}`).join(', ')}: non si può eliminare. Annulla quei movimenti oppure archivia il conto`);
+    const drop = (key, f) => { s[key] = s[key].filter((x) => { if (!f(x)) return true; log('delete', key, x.id, copy(x), null, `Tolto insieme al conto "${a.name}"`); return false; }); };
+    drop('transactions', (t) => t.accountId === id);
+    drop('transfers', (t) => t.fromAccountId === id || t.toAccountId === id);
+    drop('planned', (p) => p.accountId === id || p.toAccountId === id);
+    drop('reconciliations', (r) => r.accountId === id);
+    log('delete', 'account', id, copy(a), null, `Conto "${a.name}" eliminato`);
+    s.accounts = s.accounts.filter((x) => x.id !== id);
+  });
+}
 /** Riattiva un conto archiviato (tracciato nel registro). */
 export function unarchiveAccount(state, ctx, id) {
   return mutate(state, ctx, (s, log) => {
@@ -582,6 +609,19 @@ export function closeFund(state, ctx, id) {
   });
 }
 /** Cambia il conto di riferimento del fondo e, con un bonifico confermato, sposta tutta la riserva esistente. */
+/** "Il denaro è già dove deve stare": cambia SOLO il conto di destinazione del fondo, senza muovere denaro (le riserve sono virtuali). */
+export function setFundAccount(state, ctx, id, accountId) {
+  return mutate(state, ctx, (s, log) => {
+    const f = find(s.funds, id, 'Fondo');
+    const to = find(s.accounts, accountId, 'Conto');
+    req(f.id !== s.settings.budget.fundId, 'fondo_budget', 'Per il budget usa "Cambia" conto spese');
+    req(!to.archived && to.type !== 'investment', 'conto', 'Scegli un conto attivo (non di investimento)');
+    req(f.accountId !== to.id, 'stesso_conto', 'Il fondo è già su questo conto');
+    const before = copy(f);
+    f.accountId = to.id;
+    log('update', 'fund', id, before, copy(f), `Destinazione del fondo spostata su ${to.name} (nessun denaro mosso)`);
+  });
+}
 export function relocateFund(state, ctx, id, newAccountId, { onlyFrom = null } = {}) {
   return mutate(state, ctx, (s, log) => {
     const f = find(s.funds, id, 'Fondo');

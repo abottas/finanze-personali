@@ -17,3 +17,28 @@ test('un conto archiviato si può riattivare (tracciato nel registro)', async ()
   assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
   await expectError(C.unarchiveAccount(s, ctx(), r.result), 'non_archiviato');
 });
+
+test('elimina un conto creato per errore; se usato, no', async () => {
+  let s = createEmptyState(ctx());
+  const mk = async (n, c = 0) => { const r = await C.addAccount(s, ctx(), { name: n, openingCents: c, openingDate: '2026-01-01' }); s = r.state; return r.result; };
+  const A = await mk('A', 10000), B = await mk('Sbagliato');
+  const t = await C.addTransfer(s, ctx(), { fromAccountId: A, toAccountId: B, cents: 5000 }); s = t.state;
+  await expectError(C.deleteAccount(s, ctx(), B), 'conto_usato');                 // trasferimento valido: non si elimina
+  s = (await C.voidTransfer(s, ctx(), t.result, 'errore')).state;
+  s = (await C.deleteAccount(s, ctx(), B)).state;                                   // annullato: si toglie con il conto
+  assert.equal(s.accounts.length, 1); assert.equal(s.transfers.length, 0);
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+  assert.ok(s.audit.some((e) => e.action === 'delete' && e.entity === 'account'));
+});
+test('fondo: "non serve il bonifico" cambia solo il conto di destinazione', async () => {
+  let s = createEmptyState(ctx());
+  const mk = async (n, c) => { const r = await C.addAccount(s, ctx(), { name: n, openingCents: c, openingDate: '2026-01-01' }); s = r.state; return r.result; };
+  const A = await mk('A', 100000), B = await mk('B', 0);
+  const f = await C.addFund(s, ctx(), { name: 'Viaggio', kind: 'goal', accountId: B, goal: { targetCents: 70000, priority: 1 } }); s = f.state;
+  s = (await C.assignToFund(s, ctx(), f.result, 70000, '', A)).state;
+  s = (await C.setFundAccount(s, ctx(), f.result, A)).state;
+  const { snapshot, pendingTransfers } = await import('../src/core/derive.js');
+  assert.deepEqual(pendingTransfers(s, snapshot(s)), []);
+  assert.equal(snapshot(s).balances[A], 100000);                                    // nessun denaro mosso
+  assert.deepEqual(validateState(s), []);
+});
