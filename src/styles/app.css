@@ -160,6 +160,8 @@ button.item:active { opacity: .6; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg span { display: block; padding: 9px 4px; border-radius: 10px; font-weight: 650; font-size: 14px; color: var(--muted); }
 .seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.seg.tabs button { flex: 1; padding: 9px 4px; border-radius: 10px; font-weight: 650; font-size: 14px; color: var(--muted); }
+.seg.tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 4px; font-size: 14px; }
 .check input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
 [data-kind="expense"] .only-income, [data-kind="expense"] .only-transfer,

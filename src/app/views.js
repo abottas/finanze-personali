@@ -252,7 +252,7 @@ export function viewMoves(app) {
     ...st.transfers.map((t) => ({ type: 'tr', date: t.date, at: t.createdAt, t })),
   ];
   rows = rows.filter((r) => (ui.showVoid ? true : r.t.status === 'posted'));
-  if (ui.moveFilter === 'future') return viewFutureMoves(app);
+  if (ui.moveView === 'future') return viewFutureMoves(app);
   if (ui.moveFilter === 'in') rows = rows.filter((r) => r.type === 'tx' && r.t.cents > 0);
   if (ui.moveFilter === 'out') rows = rows.filter((r) => r.type === 'tx' && r.t.cents < 0);
   if (ui.moveFilter === 'tr') rows = rows.filter((r) => r.type === 'tr');
@@ -264,7 +264,8 @@ export function viewMoves(app) {
   const chip = (id, label, key = 'moveFilter') => html`<button class="chip" data-action="set-filter" data-key="${key}" data-v="${id}" aria-pressed="${(ui[key] ?? '') === id}">${label}</button>`;
   return html`<div class="screen">
     ${topbar('Movimenti', `${rows.length} ${rows.length === 1 ? 'movimento' : 'movimenti'}`)}
-    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}${chip('future', 'Future')}
+    <div class="seg tabs"><button data-action="set-filter" data-key="moveView" data-v="" aria-pressed="${ui.moveView !== 'future'}">Storico</button><button data-action="set-filter" data-key="moveView" data-v="future" aria-pressed="${ui.moveView === 'future'}">Future${st.planned.some((p) => p.status === 'planned' && p.kind !== 'investment') ? html` · ${st.planned.filter((p) => p.status === 'planned' && p.kind !== 'investment').length}` : ''}</button></div>
+    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}
       ${st.accounts.filter((a) => !a.archived).map((a) => html`<button class="chip" data-action="set-filter" data-key="moveAccount" data-v="${ui.moveAccount === a.id ? '' : a.id}" aria-pressed="${ui.moveAccount === a.id}">${a.name.replace(/ \(demo\)/, '')}</button>`)}
       <button class="chip" data-action="toggle-void" aria-pressed="${!!ui.showVoid}">Annullati</button></div>
     ${st.accounts.length === 0 ? html`<div class="card">${empty('Aggiungi prima un conto', 'I movimenti si registrano sui conti.')}<button class="btn primary block" data-action="new-account">Nuovo conto</button></div>` : groups.length === 0 ? html`<div class="card">${empty('Nessun movimento')}</div>` : groups.map((g) => html`
@@ -278,11 +279,10 @@ export function viewMoves(app) {
 function viewFutureMoves(app) {
   const st = app.state, today = app.today, ui = app.ui;
   const items = st.planned.filter((p) => p.status === 'planned' && p.kind !== 'investment').sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
-  const chip = (id, label) => html`<button class="chip" data-action="set-filter" data-key="moveFilter" data-v="${id}" aria-pressed="${(ui.moveFilter ?? '') === id}">${label}</button>`;
   const total = items.reduce((t, p) => t + p.cents, 0);
   return html`<div class="screen">
     ${topbar('Movimenti', `${items.length} ${items.length === 1 ? 'spesa futura' : 'spese future'}`)}
-    <div class="chips">${chip('', 'Tutti')}${chip('in', 'Entrate')}${chip('out', 'Uscite')}${chip('tr', 'Trasferimenti')}${chip('future', 'Future')}</div>
+    <div class="seg tabs"><button data-action="set-filter" data-key="moveView" data-v="" aria-pressed="${ui.moveView !== 'future'}">Storico</button><button data-action="set-filter" data-key="moveView" data-v="future" aria-pressed="${ui.moveView === 'future'}">Future${st.planned.some((p) => p.status === 'planned' && p.kind !== 'investment') ? html` · ${st.planned.filter((p) => p.status === 'planned' && p.kind !== 'investment').length}` : ''}</button></div>
     ${items.length === 0 ? html`<div class="card">${empty('Nessuna spesa futura', 'Nel nuovo movimento scegli una data futura: la trovi qui e, alla scadenza, ti chiede di confermarla.')}</div>` : html`
       <div class="small muted">Totale ancora da pagare: <b class="num">${formatEuro(total)}</b> · non incide sui saldi finché non le segni pagate.</div>
       <div class="card"><ul class="list">${items.map((p) => {
