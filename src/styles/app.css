@@ -253,7 +253,8 @@ button.item:active { opacity: .6; }
 .frow.free .nm { color: var(--pos); font-weight: 650; } .frow.free .am { color: var(--pos); }
 .frow.bad .am, .frow.bad .nm { color: var(--neg); }
 .dotc { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.dueitem { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dueitem { flex-wrap: wrap; display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.due-btns { flex-basis: 100%; display: flex; gap: 8px; justify-content: flex-end; }
 .dueitem:first-child { border-top: 0; padding-top: 0; }
 .ratio { display: flex; height: 18px; border-radius: 99px; overflow: hidden; gap: 2px; margin: 8px 0 10px; background: var(--surface-2); }
 .ratio i { display: block; height: 100%; }

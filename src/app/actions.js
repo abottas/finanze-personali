@@ -84,6 +84,16 @@ export function createActions(api) {
   };
 
   // ───────────── Conti ─────────────
+  /** Movimenti che legano il conto (servono a capire perché non si può eliminare): tocca per aprire e, se serve, annullare. */
+  function linkedMoves(a) {
+    const S = st(), nm = (id) => S.accounts.find((x) => x.id === id)?.name ?? '—';
+    const rows = [
+      ...S.transfers.filter((t) => t.status === 'posted' && (t.fromAccountId === a.id || t.toAccountId === a.id)).map((t) => ({ d: t.date, a: 'transfer', id: t.id, txt: `Trasferimento ${nm(t.fromAccountId)} → ${nm(t.toAccountId)}`, c: t.cents })),
+      ...S.transactions.filter((t) => t.status === 'posted' && t.accountId === a.id).map((t) => ({ d: t.date, a: 'tx', id: t.id, txt: t.note || S.categories.find((c) => c.id === t.categoryId)?.name || (t.cents < 0 ? 'Uscita' : 'Entrata'), c: t.cents })),
+    ].sort((x, y) => (x.d < y.d ? 1 : -1)).slice(0, 12);
+    if (!rows.length) return html`<div class="small muted">Nessun movimento attivo su questo conto: si può eliminare.</div>`;
+    return html`<div class="field"><span>Movimenti su questo conto (tocca per aprirli o annullarli)</span><ul class="list">${rows.map((r) => html`<li><button type="button" class="item" data-action="${r.a}" data-id="${r.id}"><div class="grow"><div class="t ellipsis">${r.txt}</div><div class="s small muted">${formatDate(r.d)}</div></div><div class="num">${formatEuro(r.c)}</div></button></li>`)}</ul></div>`;
+  }
   function accountSheet(a = null) {
     const bankOpts = [['', 'Altra / personalizzata'], ...Object.entries(BANKS).map(([k, v]) => [k, v.name])];
     api.openSheet({
@@ -98,7 +108,7 @@ export function createActions(api) {
         ${labeled('Icona (se non usi un logo)', emojiPicker('emoji', a?.emoji ?? '', { allowNone: true }))}
         <div class="field"><span>Logo</span><div class="logo-row">${a ? accountTile(a, 'lg') : tile({ icon: '🏦', color: 'gray', size: 'lg' })}<input type="file" name="logoFile" accept="image/*" data-change="logo-pick"></div>
           <input type="hidden" name="logoData" value="">${a?.logo ? html`<label class="check"><input type="checkbox" name="removeLogo"><span>Rimuovi il logo attuale</span></label>` : ''}<small class="hint">L'immagine viene ridotta e salvata cifrata nell'archivio: non esce dal telefono.</small></div>
-        ${a && !a.archived ? html`<button type="button" class="btn danger block" data-action="archive-account" data-id="${a.id}">Archivia conto</button>` : ''}${a ? html`<button type="button" class="btn danger block" data-action="delete-account" data-id="${a.id}">Elimina conto (se creato per errore)</button>` : ''}${a?.archived ? html`<button type="button" class="btn primary block" data-action="unarchive-account" data-id="${a.id}">Riattiva conto</button>` : ''}`,
+        ${a && !a.archived ? html`<button type="button" class="btn danger block" data-action="archive-account" data-id="${a.id}">Archivia conto</button>` : ''}${a ? linkedMoves(a) : ''}${a ? html`<button type="button" class="btn danger block" data-action="delete-account" data-id="${a.id}">Elimina conto (se creato per errore)</button>` : ''}${a?.archived ? html`<button type="button" class="btn primary block" data-action="unarchive-account" data-id="${a.id}">Riattiva conto</button>` : ''}`,
       onSubmit: async (v) => {
         const look = { bank: v.bank || null, color: v.color || null, emoji: v.emoji || null, role: v.role || null };
         const logo = v.removeLogo ? null : v.logoData ? v.logoData : undefined;
@@ -248,7 +258,7 @@ export function createActions(api) {
       title: `${f.icon} ${f.name}`, submit: null, cancel: 'Chiudi',
       body: html`<div class="card"><div class="small muted">Disponibile nel fondo</div><div class="big num stat-big">${amt(sf.available)}</div>
         <div class="kv mt12"><span class="k">Assegnato (totale)</span><span class="num">${amt(sf.assigned)}</span><span class="k">Già speso</span><span class="num">${amt(sf.spent)}</span>${f.kind === 'goal' ? html`<span class="k">Obiettivo</span><span class="num">${amt(f.goal.targetCents)}</span>` : ''}${f.kind === 'planned' && st().planned.find((x) => x.id === f.plannedId && x.status === 'planned') ? html`<span class="k">Importo previsto</span><span class="num">${amt(st().planned.find((x) => x.id === f.plannedId).cents)}</span>` : ''}${f.refillFundId ? html`<span class="k">Reintegro automatico</span><span>→ ${st().funds.find((x) => x.id === f.refillFundId)?.name ?? '—'}</span>` : ''}${need ? html`<span class="k">Ancora da coprire</span><span class="num">${amt(need)}</span>` : ''}${f.kind === 'goal' && f.goal.deadline ? html`<span class="k">Scadenza</span><span>${formatDate(f.goal.deadline, { year: true })}</span>` : ''}<span class="k">Conto di riferimento</span><span>${acc}</span>${Object.entries(sf.byAccount).filter(([, c]) => c !== 0).map(([id, c]) => html`<span class="k">Riservato su ${st().accounts.find((a) => a.id === id)?.name}</span><span class="num">${amt(c)}</span>`)}</div></div>
-        ${pendingTransfers(st(), sn, app.today).filter((p) => p.fundId === id).map((p) => html`<div class="alert">${I.warn}<span class="grow">${formatEuro(p.cents)} riservati su ${st().accounts.find((a) => a.id === p.fromAccountId)?.name}: bonifico verso ${acc} da confermare.</span><button class="btn sm primary inline" data-action="confirm-transfer" data-fund="${id}" data-from="${p.fromAccountId}" data-to="${p.toAccountId}" data-cents="${p.cents}">Bonifico fatto</button><button class="btn sm inline" data-action="fund-keep-here" data-fund="${p.fundId}" data-from="${p.fromAccountId}">Non serve</button></div>`)}
+        ${pendingTransfers(st(), sn, app.today).filter((p) => p.fundId === id).map((p) => html`<div class="alert">${I.warn}<span class="grow">${formatEuro(p.cents)} riservati su ${st().accounts.find((a) => a.id === p.fromAccountId)?.name}: bonifico verso ${acc} da confermare.</span><div class="due-btns"><button class="btn sm primary inline" data-action="confirm-transfer" data-fund="${id}" data-from="${p.fromAccountId}" data-to="${p.toAccountId}" data-cents="${p.cents}">Bonifico fatto</button><button class="btn sm inline" data-action="fund-keep-here" data-fund="${id}" data-from="${p.fromAccountId}">Non serve</button></div></div>`)}
         <div class="btn-row"><button class="btn primary" data-action="assign" data-id="${id}">Assegna</button><button class="btn" data-action="release" data-id="${id}">Rilascia</button></div>
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="move-fund" data-id="${id}">Sposta ad altro fondo</button><button class="btn" data-action="edit-fund" data-id="${id}">Modifica</button></div>
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="relocate-fund" data-id="${id}">Sposta su altro conto</button><button class="btn danger" data-action="close-fund" data-id="${id}">Chiudi fondo</button></div>
