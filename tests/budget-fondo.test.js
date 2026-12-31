@@ -342,3 +342,17 @@ test('apertura (releaseOnly): l\'avanzo resta IN ATTESA finché non chiudi la se
   const again = await C.closeBudgetWeek(closed.state, at(W2));
   assert.equal(again.result.released, 0);                                           // chiudere due volte non rilascia altro
 });
+
+test('"Rimetti": un rilascio fatto per errore torna nel budget senza rifinanziare la settimana', async () => {
+  let { s, rev, fund: f } = await setup({ cash: 50000 });
+  s = (await run(s, W1, { force: true })).state;
+  const before = snapshot(s).funds[f].available;
+  s = (await C.releaseFromFund(s, at(W1), f, 1000, '', rev, { budgetWeek: W1 })).state;
+  const rel = s.allocations.find((a) => a.manual);
+  const free0 = snapshot(s).freeByAccount[rev];
+  s = (await C.restoreBudgetRelease(s, at(W1), rel.id)).state;
+  assert.equal(snapshot(s).funds[f].available, before);                             // come prima
+  assert.equal(snapshot(s).freeByAccount[rev], free0 - 1000);                      // solo quei 10 € tornano riservati
+  await expectError(C.restoreBudgetRelease(s, at(W1), rel.id), 'gia_rimesso');
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+});

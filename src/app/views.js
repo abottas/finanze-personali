@@ -8,7 +8,7 @@ import { monthlySeries, categoryBreakdown, investedTotal } from '../core/analyti
 import { estimateTaxes, taxLedger } from '../core/tax.js';
 import { monthlyPace } from '../core/allocation.js';
 import { BANKS } from '../core/palette.js';
-import { budgetPrevHold } from '../core/budget.js';
+import { budgetPrevHold, budgetManualReleases } from '../core/budget.js';
 import { snapshot, fundNeed, pendingTransfers, reserveProgress, fundProgress, childFunds } from '../core/derive.js';
 import { budgetStatus, countsInWeeklyBudget, budgetWeeksCoverage, budgetWeekLayout } from '../core/budget.js';
 import { forecast, expandPlanned } from '../core/forecast.js';
@@ -514,6 +514,7 @@ export function viewBudget(app) {
       </div>
         ${holdCard(st, app.today)}${weeksCalendar(st, app.today)}
         <div class="btn-row"><button class="btn primary" data-action="budget-fund-now">Finanzia la settimana</button><button class="btn" data-action="budget-advance">Riserva settimane in anticipo</button></div>
+        ${(() => { const rl = budgetManualReleases(st, 4); return rl.length ? html`<div class="section-title">Rilasci fatti a mano</div><ul class="list">${rl.map((r) => html`<li class="item"><div class="grow"><div class="t">${amt(r.cents)} · settimana del ${formatDate(r.week)}</div><div class="s small muted">rilasciati il ${formatDate(r.date)} · ${st.accounts.find((a) => a.id === r.accountId)?.name ?? ''}</div></div><button class="btn sm inline" data-action="budget-restore" data-id="${r.id}">Rimetti</button></li>`)}</ul>` : ''; })()}
         <div class="spacer10"></div><button class="btn block" data-action="fund" data-id="${b.fundId}">Rilascia dal budget · storico</button>
         <div class="spacer10"></div><button class="btn danger block" data-action="budget-fund-off">Disattiva</button>`
       : html`<p class="small mt0">Con 500 € in conto e un budget di 220 €, i 220 vanno <b>riservati</b>: il libero vero è 280. Attiva il finanziamento per trattare il budget come un fondo, ogni settimana.</p>

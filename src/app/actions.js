@@ -273,7 +273,7 @@ export function createActions(api) {
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="move-fund" data-id="${id}">Sposta ad altro fondo</button><button class="btn" data-action="edit-fund" data-id="${id}">Modifica</button></div>
         <div class="spacer10"></div><div class="btn-row"><button class="btn" data-action="relocate-fund" data-id="${id}">Sposta su altro conto</button><button class="btn danger" data-action="close-fund" data-id="${id}">Chiudi fondo</button></div>
         <div class="note">Assegnare o rilasciare <b>non muove denaro in banca</b>: cambia solo quanto del conto è vincolato.</div>
-        ${al.length ? html`<div class="section-title">Ultime allocazioni</div><div class="card"><ul class="list">${al.map((a) => html`<li class="item"><div class="grow"><div class="t">${a.kind === 'assign' ? 'Assegnato' : a.kind === 'release' ? 'Rilasciato' : 'Spostamento'}</div><div class="s">${formatDate(a.date, { year: true })}${a.note ? ' · ' + a.note : ''}</div>${isBudgetFund && a.kind === 'release' && a.manual ? html`<div class="s">Riduce la settimana del ${formatDate(a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn), { year: true })} <button class="link-btn small" data-action="release-week" data-id="${a.id}">Cambia</button></div>` : ''}</div><div class="r num">${amt(a.cents, { tone: true, plus: true })}</div></li>`)}</ul></div>` : ''}`,
+        ${al.length ? html`<div class="section-title">Ultime allocazioni</div><div class="card"><ul class="list">${al.map((a) => html`<li class="item"><div class="grow"><div class="t">${a.kind === 'assign' ? 'Assegnato' : a.kind === 'release' ? 'Rilasciato' : 'Spostamento'}</div><div class="s">${formatDate(a.date, { year: true })}${a.note ? ' · ' + a.note : ''}</div>${isBudgetFund && a.kind === 'release' && a.manual ? html`<div class="s">Riduce la settimana del ${formatDate(a.budgetWeek ?? weekStartD(a.date, st().settings.weekStartsOn), { year: true })} <button class="link-btn small" data-action="release-week" data-id="${a.id}">Cambia</button>${st().allocations.some((x) => x.restores === a.id) ? ' · rimesso' : html` <button class="link-btn small" data-action="budget-restore" data-id="${a.id}">Rimetti</button>`}</div>` : ''}</div><div class="r num">${amt(a.cents, { tone: true, plus: true })}</div></li>`)}</ul></div>` : ''}`,
     });
   }
   function simpleAmountSheet(title, label, hint, run, { max = null } = {}) {
@@ -873,6 +873,7 @@ export function createActions(api) {
       const r = await api.commit((s, c) => C.runBudgetFunding(s, c, { force: true }));
       api.toast(r.skipped === 'saldo_da_aggiornare' ? 'Aggiorna prima il saldo del conto spese' : r.funded > 0 ? `Riservati altri ${formatEuro(r.funded)}${r.shortfall > 0 ? ` · mancano ancora ${formatEuro(r.shortfall)}` : ''}` : r.shortfall > 0 ? `Nessun denaro libero: mancano ${formatEuro(r.shortfall)}` : 'Il budget è già finanziato');
     },
+    'budget-restore': async (el) => { await api.commit((s, c) => C.restoreBudgetRelease(s, c, el.dataset.id)); api.closeSheet?.(); api.toast('Rimesso nel budget'); },
     'budget-close-week': async () => {
       const r = await api.commit((s, c) => C.closeBudgetWeek(s, c));
       api.toast(r.released > 0 ? `Settimana chiusa · ${formatEuro(r.released)} tornati liberi` : 'Settimana chiusa');

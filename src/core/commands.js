@@ -525,6 +525,20 @@ export function releaseFromFund(state, ctx, fundId, cents, note = '', accountId 
     log('release', 'allocation', al.id, null, al, `Rilasciati ${formatEuro(cents)} da "${f.name}" al denaro libero di ${accName(s, acc)}`);
   });
 }
+/** Rimette nel budget un "Rilascia" fatto per errore: riserva di nuovo la stessa cifra (dal libero di quel conto) e la settimana torna com'era. Non rifinanzia altro. */
+export function restoreBudgetRelease(state, ctx, allocationId) {
+  return mutate(state, ctx, (s, log) => {
+    const o = find(s.allocations, allocationId, 'Rilascio');
+    req(o.fundId === s.settings.budget.fundId && o.kind === 'release' && o.manual, 'non_rilascio', 'Non è un rilascio del budget fatto a mano');
+    req(!s.allocations.some((x) => x.restores === o.id), 'gia_rimesso', 'Questo rilascio è già stato rimesso');
+    const cents = -o.cents;
+    const free = snapshot(s).freeByAccount[o.accountId] ?? 0;
+    req(cents <= free, 'libero_insufficiente', `Su ${accName(s, o.accountId)} il libero è ${formatEuro(Math.max(0, free))}: non bastano per rimettere ${formatEuro(cents)}`);
+    const al = pushAllocation(s, ctx, o.fundId, cents, 'assign', 'Budget: rilascio rimesso', null, o.accountId);
+    al.restores = o.id;
+    log('allocate', 'allocation', al.id, null, al, `Rimessi ${formatEuro(cents)} nel budget (rilascio del ${o.date} annullato)`);
+  });
+}
 /** Sposta riserva da un fondo a un altro SULLO STESSO CONTO (virtuale). */
 export function moveBetweenFunds(state, ctx, fromFundId, toFundId, cents, note = '', accountId = null) {
   return mutate(state, ctx, (s, log) => {

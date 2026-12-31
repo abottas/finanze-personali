@@ -94,8 +94,9 @@ export function budgetWeeksModel(state, today, futureWeeks = 8) {
     if (t.status !== 'posted' || t.weeklyBudget !== true || t.date < b.startDate || t.date > today) continue;
     for (const q of budgetPartsOf(state, t, t.cents)) add(paid, q.week, q.cents);
   }
+  const restored = new Set(state.allocations.filter((x) => x.restores).map((x) => x.restores));   // rilasci poi "rimessi": non riducono più la settimana
   if (b.fundId) for (const a of state.allocations) {
-    if (a.fundId !== b.fundId || a.kind !== 'release' || !a.manual) continue;       // solo il "Rilascia" dell'utente riduce una settimana
+    if (a.fundId !== b.fundId || a.kind !== 'release' || !a.manual || restored.has(a.id)) continue;       // solo il "Rilascia" dell'utente riduce una settimana
     const w = a.budgetWeek ?? weekStart(a.date, startsOn);
     if (a.date < b.startDate) continue;
     add(adj, w, -a.cents);
@@ -226,4 +227,14 @@ export function budgetPrevHold(state, today) {
   if (!w) return none;
   const { haveAcc } = snapshotLite(state, b);
   return { week: prev, cents: Math.max(0, Math.min(haveAcc, w.need)) };
+}
+
+/** Ultimi "Rilascia" fatti a mano dal fondo budget e non ancora rimessi (per l'azione veloce "Rimetti"). */
+export function budgetManualReleases(state, n = 5) {
+  const b = state.settings.budget;
+  if (!b.fundId) return [];
+  const restored = new Set(state.allocations.filter((x) => x.restores).map((x) => x.restores));
+  return state.allocations.filter((a) => a.fundId === b.fundId && a.kind === 'release' && a.manual && !restored.has(a.id))
+    .sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1)).slice(0, n)
+    .map((a) => ({ id: a.id, cents: -a.cents, accountId: a.accountId, week: a.budgetWeek ?? weekStart(a.date, state.settings.weekStartsOn), date: a.date }));
 }
