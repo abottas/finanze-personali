@@ -59,3 +59,20 @@ test('spesa futura senza fondo: non tocca saldi né libero; "Pagato" la registra
   assert.equal(snapshot(s).balances[B], 50000 - 1700); assert.equal(snapshot(s).balances[A], 100000);
   assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
 });
+
+test('fondo spalmato su due conti: porto solo una parte sul conto attuale, senza cambiare il conto del fondo', async () => {
+  const { snapshot } = await import('../src/core/derive.js');
+  let s = createEmptyState(ctx());
+  const mk = async (n, c) => { const r = await C.addAccount(s, ctx(), { name: n, openingCents: c, openingDate: '2026-01-01' }); s = r.state; return r.result; };
+  const R = await mk('Rev', 100000), B = await mk('Bbva', 100000);
+  const f = await C.addFund(s, ctx(), { name: 'Viaggio', kind: 'goal', accountId: R, goal: { targetCents: 100000, priority: 1 } }); s = f.state;
+  s = (await C.assignToFund(s, ctx(), f.result, 48000, '', R)).state;
+  s = (await C.assignToFund(s, ctx(), f.result, 26000, '', B)).state;
+  await expectError(C.relocateFund(s, ctx(), f.result, R), 'nessuna_parte');
+  s = (await C.relocateFund(s, ctx(), f.result, R, { onlyFrom: [B] })).state;
+  const sn = snapshot(s);
+  assert.equal(sn.funds[f.result].byAccount[R], 74000); assert.equal(sn.funds[f.result].byAccount[B] ?? 0, 0);
+  assert.equal(sn.balances[B], 100000 - 26000); assert.equal(sn.balances[R], 100000 + 26000);   // un bonifico reale BBVA → Rev
+  assert.equal(s.funds[0].accountId, R);
+  assert.deepEqual(validateState(s), []); assert.equal((await runIntegrityChecks(s)).ok, true);
+});

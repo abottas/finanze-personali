@@ -650,9 +650,12 @@ export function relocateFund(state, ctx, id, newAccountId, { onlyFrom = null } =
   return mutate(state, ctx, (s, log) => {
     const f = find(s.funds, id, 'Fondo');
     const to = find(s.accounts, newAccountId, 'Conto di destinazione');
-    req(f.accountId !== to.id && !to.archived, 'conto', 'Scegli un conto diverso e attivo');
+    const same = f.accountId === to.id;                  // stesso conto del fondo: si portano qui solo le parti spuntate (il conto di riferimento non cambia)
+    req(!to.archived, 'conto', 'Scegli un conto attivo');
+    req(!same || (onlyFrom && onlyFrom.length), 'nessuna_parte', 'Spunta almeno una parte da portare su questo conto');
     const b = s.settings.budget;
-    const isBudget = f.id === b.fundId;
+    const isBudget = f.id === b.fundId && !same;
+    let moved = 0;
     // Si sposta (con un bonifico registrato PER CIASCUN conto) solo la parte riservata su conti diversi dalla destinazione e, se indicato, tra quelli scelti.
     for (const [acc, c] of Object.entries(snapshot(s).funds[id].byAccount)) {
       if (acc === to.id || c <= 0) continue;
@@ -661,12 +664,13 @@ export function relocateFund(state, ctx, id, newAccountId, { onlyFrom = null } =
       req(ctx.today >= to.openingDate && ctx.today >= from.openingDate, 'data_prima_apertura', 'Un conto non era ancora aperto');
       assertCovered(s, from, c);
       const tr = { id: ctx.newId(), fromAccountId: acc, toAccountId: to.id, cents: c, date: ctx.today, note: `Spostamento fondo "${f.name}"`, purpose: 'fund', fundId: f.id, plannedId: null, status: 'posted', voidReason: null, createdAt: ctx.nowIso };
-      s.transfers.push(tr);
+      s.transfers.push(tr); moved++;
       log('create', 'transfer', tr.id, null, tr, 'Bonifico confermato dall\'utente collegato allo spostamento del fondo');
       const moveId = ctx.newId();
       pushAllocation(s, ctx, f.id, -c, 'move', 'Spostamento fondo', moveId, acc);
       pushAllocation(s, ctx, f.id, c, 'move', 'Spostamento fondo', moveId, to.id);
     }
+    if (same) { req(moved > 0, 'nessuna_parte', 'Le parti scelte non hanno nulla da spostare su questo conto'); return; }
     const before = copy(f);
     f.accountId = to.id;
     log('relocate', 'fund', id, before, copy(f));

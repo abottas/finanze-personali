@@ -833,10 +833,11 @@ export function createActions(api) {
       const f = byId('funds', el.dataset.id);
       const others = accOpts().filter(([id]) => id !== f.accountId);
       if (!others.length) { api.toast('Serve un altro conto', true); return; }
+      const allTo = accOpts().map(([id, n]) => [id, id === f.accountId ? `${n} (conto attuale del fondo)` : n]);
       const parts = Object.entries(snap().funds[f.id].byAccount).filter(([, c]) => c > 0).map(([id, c]) => [byId('accounts', id), c]);
       api.openSheet({
         title: `Sposta "${f.name}" su un altro conto`, submit: 'Confermo i bonifici e sposto',
-        body: html`${select('to', 'Nuovo conto', others, others[0][0])}
+        body: html`${select('to', 'Nuovo conto', allTo, others[0][0], { hint: 'Per portare solo una parte del fondo sul conto attuale (es. dalla BBVA a Revolut) scegli il conto attuale e spunta solo quella parte: il conto di riferimento non cambia.' })}
           <div class="field"><span>Quali parti hai già spostato con un bonifico?</span>${parts.map(([a, c]) => html`<label class="check"><input type="checkbox" name="mv_${a.id}" checked><span>Quella su <b>${a.name}</b>: ${formatEuro(c)}</span></label>`)}
           <small class="hint">Spunta solo ciò che hai <b>davvero bonificato</b> sul nuovo conto. La parte che già si trova sul nuovo conto non serve e viene ignorata; ciò che lasci senza spunta resta riservato dov'è e comparirà come "bonifico da fare".</small></div>
           <div class="note">Per ogni parte spuntata registro <b>un bonifico reale</b> dal suo conto verso il nuovo (non un unico bonifico dell'importo totale). Il conto di riferimento del fondo cambia${f.kind === 'budget' ? ' e con lui il conto spese del budget' : ''}.</div>`,
